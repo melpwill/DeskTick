@@ -170,20 +170,13 @@ mod tests {
 
     #[test]
     fn オブジェクト以外からは既定値を作る() {
-        assert_eq!(
-            ClockSettings::from_config(&json!(null)),
-            ClockSettings::default()
-        );
-        assert_eq!(
-            ClockSettings::from_config(&json!([1, 2])),
-            ClockSettings::default()
-        );
+        assert_eq!(ClockSettings::from_config(&json!(null)), ClockSettings::default());
+        assert_eq!(ClockSettings::from_config(&json!([1, 2])), ClockSettings::default());
     }
 
     #[test]
     fn 一部だけの設定を既定値に重ねる() {
-        let s =
-            ClockSettings::from_config(&json!({ "locale": "ja-JP", "font": { "line1Size": 20 } }));
+        let s = ClockSettings::from_config(&json!({ "locale": "ja-JP", "font": { "line1Size": 20 } }));
         assert_eq!(s.locale, "ja-JP");
         assert_eq!(
             s.font,
@@ -196,8 +189,7 @@ mod tests {
 
     #[test]
     fn カスタムアラートを正規化する() {
-        let s =
-            ClockSettings::from_config(&json!({ "alerts": { "custom": [{ "name": "会議" }] } }));
+        let s = ClockSettings::from_config(&json!({ "alerts": { "custom": [{ "name": "会議" }] } }));
         assert_eq!(s.alerts.custom.len(), 1);
         assert_eq!(s.alerts.custom[0].id, "custom-0");
         assert_eq!(s.alerts.custom[0].name, "会議");

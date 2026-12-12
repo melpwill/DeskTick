@@ -44,8 +44,7 @@ pub enum ConfigError {
 ///
 /// JSONとして読めなければ[`ConfigError::Parse`]を返す
 pub fn parse_config(text: &str) -> Result<ParsedConfig, ConfigError> {
-    let raw =
-        serde_json::from_str(text.strip_prefix(BOM).unwrap_or(text)).map_err(ConfigError::Parse)?;
+    let raw = serde_json::from_str(text.strip_prefix(BOM).unwrap_or(text)).map_err(ConfigError::Parse)?;
     let migrated = migrate(raw);
     Ok(ParsedConfig {
         settings: ClockSettings::from_config(&migrated.raw),

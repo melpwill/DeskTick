@@ -28,9 +28,7 @@ pub(super) fn merge(base: &Value, patch: &Value) -> Value {
         (Value::Object(b), Value::Object(p)) => Value::Object(
             b.iter()
                 .map(|(key, bv)| {
-                    let merged = p
-                        .get(key)
-                        .map_or_else(|| bv.clone(), |pv| merge_value(bv, pv));
+                    let merged = p.get(key).map_or_else(|| bv.clone(), |pv| merge_value(bv, pv));
                     (key.clone(), merged)
                 })
                 .collect(),
@@ -88,6 +86,12 @@ mod tests {
     }
 
     #[test]
+    fn nullや配列やオブジェクトでは値を上書きしない() {
+        let out = merge(&base(), &json!({ "n": null, "s": [1], "b": { "x": 1 } }));
+        assert_eq!(out, base());
+    }
+
+    #[test]
     fn 配列は丸ごと置き換え_既定値と同じ種類の要素だけを残す() {
         let out = merge(&base(), &json!({ "list": ["b", 1, "c"], "nums": [2, "3"] }));
         assert_eq!(out["list"], json!(["b", "c"]));
@@ -96,10 +100,7 @@ mod tests {
 
     #[test]
     fn 配列のキーに配列以外の値が来たら無視する() {
-        assert_eq!(
-            merge(&base(), &json!({ "list": "x" }))["list"],
-            json!(["a"])
-        );
+        assert_eq!(merge(&base(), &json!({ "list": "x" }))["list"], json!(["a"]));
     }
 
     #[test]

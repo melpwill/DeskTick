@@ -47,11 +47,10 @@ fn migrate_with(raw: Value, current: u32, migrations: &[(u32, Migration)]) -> Mi
             outcome: MigrationOutcome::TooNew { from },
         },
         Value::Object(map) if from < current => {
-            let mut upgraded =
-                (from..current).fold(map, |m, v| match migrations.iter().find(|(n, _)| *n == v) {
-                    Some((_, step)) => step(m),
-                    None => m,
-                });
+            let mut upgraded = (from..current).fold(map, |m, v| match migrations.iter().find(|(n, _)| *n == v) {
+                Some((_, step)) => step(m),
+                None => m,
+            });
             upgraded.insert("configVersion".into(), current.into());
             Migrated {
                 raw: Value::Object(upgraded),
@@ -71,9 +70,8 @@ mod tests {
     use serde_json::json;
 
     fn rename_old_key(mut m: Map<String, Value>) -> Map<String, Value> {
-        if let Some(v) = m.remove("old") {
-            m.insert("new".into(), v);
-        }
+        let v = m.remove("old").unwrap_or_default();
+        m.insert("new".into(), v);
         m
     }
 
@@ -95,11 +93,14 @@ mod tests {
     #[test]
     fn 古い版から順に変換する() {
         let out = migrate_with(json!({ "old": 5 }), 3, STEPS);
-        assert_eq!(
-            out.raw,
-            json!({ "new": 5, "flag": true, "configVersion": 3 })
-        );
+        assert_eq!(out.raw, json!({ "new": 5, "flag": true, "configVersion": 3 }));
         assert_eq!(out.outcome, MigrationOutcome::Upgraded { from: 1 });
+    }
+
+    #[test]
+    fn 変換のない版は形を変えずに次の版にする() {
+        let out = migrate_with(json!({ "x": 1 }), 3, &[(2, add_flag)]);
+        assert_eq!(out.raw, json!({ "x": 1, "flag": true, "configVersion": 3 }));
     }
 
     #[test]
