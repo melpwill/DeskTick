@@ -129,8 +129,7 @@ fn parse_signature(signature_file: &[u8]) -> Option<Signature> {
 /// マニフェストの署名を、信頼する鍵のいずれかで確かめる
 #[must_use]
 pub fn verify_signature(data: &[u8], signature_file: &[u8], keys: &[VerifyingKey]) -> bool {
-    parse_signature(signature_file)
-        .is_some_and(|sig| keys.iter().any(|k| k.verify_strict(data, &sig).is_ok()))
+    parse_signature(signature_file).is_some_and(|sig| keys.iter().any(|k| k.verify_strict(data, &sig).is_ok()))
 }
 
 #[cfg(test)]
@@ -150,9 +149,7 @@ mod tests {
     }
 
     fn sign(key: &SigningKey, data: &[u8]) -> Vec<u8> {
-        general_purpose::STANDARD
-            .encode(key.sign(data).to_bytes())
-            .into_bytes()
+        general_purpose::STANDARD.encode(key.sign(data).to_bytes()).into_bytes()
     }
 
     fn manifest_json(overrides: &serde_json::Value) -> Vec<u8> {
@@ -163,9 +160,8 @@ mod tests {
             "size": 1234,
             "sha256": Sha256Digest::of(b"exe").to_string(),
         });
-        if let (Some(m), Some(o)) = (m.as_object_mut(), overrides.as_object()) {
-            m.extend(o.clone());
-        }
+        let fields = m.as_object_mut().unwrap();
+        fields.extend(overrides.as_object().unwrap().clone());
         serde_json::to_vec(&m).unwrap()
     }
 
@@ -193,6 +189,7 @@ mod tests {
         assert!(!verify_signature(b"tampered", &sig, &keys));
         assert!(!verify_signature(&data, &sign(&other, &data), &keys));
         assert!(!verify_signature(&data, b"not base64!", &keys));
+        assert!(!verify_signature(&data, &[0xff, 0xfe], &keys));
         assert!(!verify_signature(&data, &sig[..40], &keys));
         assert!(!verify_signature(&data, &sig, &[]));
     }
@@ -201,10 +198,7 @@ mod tests {
     fn ed25519_でない鍵や壊れた鍵は使わない() {
         // P-256の公開鍵
         let p256 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEQd1uRpgVn6hjyQfM6YQJp/19Sx9EFp8b80VOWT2NrSTZh5Qn93oeOyWEzPQ+xX07+SXETFVSNV6yspVH3y4nBA==";
-        assert_eq!(
-            trusted_keys(&[p256, "broken", ""]),
-            Vec::<VerifyingKey>::new()
-        );
+        assert_eq!(trusted_keys(&[p256, "broken", ""]), Vec::<VerifyingKey>::new());
     }
 
     #[test]
@@ -212,6 +206,7 @@ mod tests {
         let m = parse_manifest(&manifest_json(&serde_json::json!({})), "DeskTick").unwrap();
         assert_eq!(m.version.to_string(), "1.2.3");
         assert_eq!(m.file.as_str(), "DeskTick.exe");
+        assert_eq!(m.file.to_string(), "DeskTick.exe");
         assert_eq!(m.size, 1234);
         assert_eq!(m.sha256, Sha256Digest::of(b"exe"));
     }
@@ -234,10 +229,7 @@ mod tests {
             json!({ "sha256": 1 }),
         ];
         for c in cases {
-            assert!(
-                parse_manifest(&manifest_json(&c), "DeskTick").is_err(),
-                "{c}"
-            );
+            assert!(parse_manifest(&manifest_json(&c), "DeskTick").is_err(), "{c}");
         }
     }
 
