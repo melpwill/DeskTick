@@ -103,11 +103,16 @@ src/
     configVersion.ts      config.jsonの版と、古い版からの変換
     version.ts            バージョン番号の解析と比較
     types.ts              共通の型定義
-crates/core/              Rust版のGUIに依存しない処理（移行中。src/main/とsrc/shared/の一部を移植したもの）
+crates/core/              Rust版のGUIに依存しない処理（移行中。src/main/とsrc/shared/を移植したもの）
   src/version.rs          バージョン番号の解析と比較
-  src/config/             設定の型・初期値・config.jsonの読み書き・版の変換
-  src/alerts/             アラートの型・初期値・通知判定・文面
-  src/update/             署名付きマニフェストの検証と公開鍵
+  src/config/             設定の型・初期値・config.jsonの読み書きと保存・版の変換・変更の差分
+  src/alerts/             アラートの型・初期値・通知判定・文面・毎分の判定・一時停止
+  src/update/             更新の確認・ダウンロードの流れ、署名の検証と公開鍵、exeの書き込みと差し替え
+  src/net/                許可したURLだけをたどるHTTPS GET（転送・大きさ・時間の制限）
+  src/ntp/                SNTPクライアントと同期の状態
+  src/placement.rs        ウィンドウの配置計算とディスプレイの表示名
+  src/release_notes.rs    リリースノート（Atomフィード）の取得
+  src/cli.rs              起動オプション（--settings）の解析
 static/                   HTML とアイコン
 test/                     Vitest のテスト（main / renderer / shared）
 scripts/build.mts         esbuild によるバンドル
