@@ -4,3 +4,4 @@ release/
 config.json
 coverage/
 .pnpm-store/
+target/
