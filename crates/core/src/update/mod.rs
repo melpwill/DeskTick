@@ -1,10 +1,21 @@
 mod digest;
+mod files;
+mod github;
 mod manifest;
+mod updater;
 
 pub use digest::{ParseDigestError, Sha256Digest};
+pub use files::{FsUpdateFiles, NEW_SUFFIX, OLD_SUFFIX, STAGED_SUFFIX, UpdateFiles, swap_in, take_staged, with_suffix};
+pub use github::{
+    GitHubPolicy, LATEST_RELEASE_API, RELEASES_FEED, RELEASES_PAGE, ReleaseAsset, ReleaseInfo, parse_release,
+};
 pub use manifest::{
     ExeName, MANIFEST_NAME, MAX_EXE_BYTES, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, ManifestError, SIGNATURE_NAME,
     UpdateManifest, parse_manifest, trusted_keys, verify_signature,
+};
+pub use updater::{
+    CHECK_INTERVAL, FIRST_CHECK_DELAY, InstallBlocked, RETRY_INTERVAL, TICK_INTERVAL, UpdateError, UpdateEvents,
+    UpdateState, UpdateStatus, Updater, UpdaterConfig,
 };
 
 /// 更新ファイルの署名を確かめる、信頼するEd25519の公開鍵

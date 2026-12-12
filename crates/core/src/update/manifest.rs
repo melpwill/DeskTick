@@ -12,8 +12,8 @@ use crate::version::Version;
 
 pub const MANIFEST_NAME: &str = "DeskTick-update.json";
 pub const SIGNATURE_NAME: &str = "DeskTick-update.json.sig";
-pub const MAX_MANIFEST_BYTES: usize = 4 * 1024;
-pub const MAX_SIGNATURE_BYTES: usize = 1024;
+pub const MAX_MANIFEST_BYTES: u64 = 4 * 1024;
+pub const MAX_SIGNATURE_BYTES: u64 = 1024;
 pub const MAX_EXE_BYTES: u64 = 512 * 1024 * 1024;
 
 const SIGNATURE_BASE64: GeneralPurpose = GeneralPurpose::new(
