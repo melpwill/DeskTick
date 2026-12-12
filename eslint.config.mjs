@@ -22,7 +22,7 @@ const modernSyntax = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist/", "release/", "coverage/", "node_modules/"] },
+  { ignores: ["dist/", "release/", "coverage/", "node_modules/", "target/"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
