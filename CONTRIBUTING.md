@@ -4,7 +4,7 @@
 
 - Windows（exeのビルドと動作確認）
 - Node.js 26（.node-versionで固定）
-- pnpm 11（package.jsonのpackageManagerで固定。corepackで自動的に使われます）
+- pnpm 12（package.jsonのpackageManagerで固定。corepackで自動的に使われます）
 
 ## セットアップ
 
