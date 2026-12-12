@@ -32,7 +32,14 @@ import { anchoredBounds, contentSize, defaultPosition, pickDisplay, type Rect, t
 import { createReleaseNotesSource, type ReleaseNotesSource } from "@/main/releaseNotes";
 import { diffSettings, type SettingsChanges } from "@/main/settingsChanges";
 import { createSettingsStore, type SettingsStore } from "@/main/store";
-import { canWriteBeside, cleanupUpdateFiles, type HelperCommand, stageExe, swapCommand } from "@/main/updateFiles";
+import {
+  canWriteBeside,
+  cleanupUpdateFiles,
+  type HelperCommand,
+  stageExe,
+  swapCommand,
+  takeStagedExe,
+} from "@/main/updateFiles";
 import { UPDATE_PUBLIC_KEYS } from "@/main/updateKeys";
 import { createUpdater, type Updater } from "@/main/updater";
 import { type AlertDef, alertText, allAlerts, isDialogAlert, safeColor } from "@/shared/alerts";
@@ -316,14 +323,12 @@ const openReleasePage = (): void => {
 };
 
 /**
- * @description - ダウンロード済みの更新があれば、アプリの終了後にexeを差し替えるヘルパーを起動する（1回だけ。失敗しても繰り返さない）
+ * @description - アプリの終了後にexeを差し替えるヘルパーを起動する
+ * @param {string} exe - 差し替えるexeのパス
  * @param {boolean} relaunch - 差し替えた後に新しいバージョンを起動するか
- * @return {Promise<boolean> | null} - 起動できたか（差し替えるものがなければnull）
+ * @return {Promise<boolean>} - 起動できたか
  */
-const launchSwapHelper = (relaunch: boolean): Promise<boolean> | null => {
-  const exe: string | undefined = process.env.PORTABLE_EXECUTABLE_FILE;
-  if (swapHelperLaunched || updater?.status.state !== "ready" || !exe) return null;
-  swapHelperLaunched = true;
+const spawnSwapHelper = (exe: string, relaunch: boolean): Promise<boolean> => {
   const cmd: HelperCommand = swapCommand(exe, relaunch, process.env.SystemRoot);
   return new Promise<boolean>((resolve: (ok: boolean) => void) => {
     const child: ChildProcess = spawn(cmd.file, cmd.args, {
@@ -344,7 +349,29 @@ const launchSwapHelper = (relaunch: boolean): Promise<boolean> | null => {
 };
 
 /**
- * @description - 終了してexeを差し替え、新しいバージョンで起動し直す（起動はヘルパーが差し替えの後に行う）
+ * @description - ダウンロード済みの更新があれば、アプリの終了後にexeを差し替えるヘルパーを起動する
+ * @param {boolean} relaunch - 差し替えた後に新しいバージョンを起動するか
+ * @return {Promise<boolean> | null} - 起動できたか
+ */
+const launchSwapHelper = (relaunch: boolean): Promise<boolean> | null => {
+  const exe: string | undefined = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (swapHelperLaunched || updater?.status.state !== "ready" || !exe) return null;
+  swapHelperLaunched = true;
+  return spawnSwapHelper(exe, relaunch);
+};
+
+/**
+ * @description - 前回の終了時に差し替えられなかった更新があれば差し替えて起動し直すヘルパーを起動する
+ * @return {Promise<boolean>} - ヘルパーを起動できたか（このまま終了する）
+ */
+const applyStagedUpdate = async (): Promise<boolean> => {
+  const exe: string | undefined = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (!app.isPackaged || !exe || !(await takeStagedExe(exe, app.getVersion()))) return false;
+  return spawnSwapHelper(exe, true);
+};
+
+/**
+ * @description - 終了してexeを差し替え、新しいバージョンで起動し直す
  * @return {void} - なし
  */
 const restartForUpdate = (): void => {
@@ -617,5 +644,8 @@ if (!app.requestSingleInstanceLock()) {
     store?.flush();
   });
 
-  void app.whenReady().then(boot);
+  void app.whenReady().then(async () => {
+    if (await applyStagedUpdate()) app.quit();
+    else boot();
+  });
 }

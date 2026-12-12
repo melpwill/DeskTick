@@ -1,9 +1,11 @@
 import * as fs from "fs";
 import * as path from "path";
 import { sha256Hex } from "@/main/updateManifest";
+import { isNewerVersion } from "@/shared/version";
 
 export const NEW_SUFFIX: string = ".new";
 export const OLD_SUFFIX: string = ".old";
+export const STAGED_SUFFIX: string = ".new.json";
 const PROBE_SUFFIX: string = ".write-test";
 const SWAP_COMMAND_ENV: string = "DESKTICK_SWAP_COMMAND";
 
@@ -23,22 +25,66 @@ export const canWriteBeside = async (exe: string): Promise<boolean> => {
   }
 };
 
+interface StagedRecord {
+  readonly version: string;
+  readonly sha256: string;
+}
+
 /**
- * @description - 新しいexeを"<exe>.new"として書き込み、読み直して内容を確かめる
+ * @description - 新しいexeを"<exe>.new"として書き込み、読み直して内容を確かめてから、バージョンとSHA-256を記録する
  * @param {string} exe - 現在のexeのパス
  * @param {Uint8Array} data - 新しいexeの内容
  * @param {string} sha256 - 期待するSHA-256
+ * @param {string} version - 新しいexeのバージョン
  * @return {Promise<string>} - 書き込んだファイルのパス
  */
-export const stageExe = async (exe: string, data: Uint8Array, sha256: string): Promise<string> => {
+export const stageExe = async (exe: string, data: Uint8Array, sha256: string, version: string): Promise<string> => {
   const staged: string = `${exe}${NEW_SUFFIX}`;
+  const record: string = `${exe}${STAGED_SUFFIX}`;
+  await fs.promises.rm(record, { force: true });
   await fs.promises.rm(staged, { force: true });
   await fs.promises.writeFile(staged, data, { flag: "wx" });
   if (sha256Hex(await fs.promises.readFile(staged)) !== sha256) {
     await fs.promises.rm(staged, { force: true });
     throw new Error("書き込んだファイルの内容が一致しません");
   }
+  await fs.promises.writeFile(record, JSON.stringify({ version, sha256 } satisfies StagedRecord), { flag: "wx" });
   return staged;
+};
+
+/**
+ * @description - 記録を読み取る
+ * @param {string} text - 記録の内容
+ * @return {StagedRecord | null} - 記録
+ */
+const parseStagedRecord = (text: string): StagedRecord | null => {
+  try {
+    const v: unknown = JSON.parse(text);
+    if (typeof v !== "object" || v === null) return null;
+    const { version, sha256 } = v as Record<string, unknown>;
+    return typeof version === "string" && typeof sha256 === "string" ? { version, sha256 } : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * @description - 前回差し替えられなかった"<exe>.new"を、起動時に差し替えてよいかを確かめる
+ * @param {string} exe - 現在のexeのパス
+ * @param {string} currentVersion - 現在のバージョン
+ * @return {Promise<boolean>} - 記録があり、今より新しく、"<exe>.new"の内容が記録と一致すればtrue
+ */
+export const takeStagedExe = async (exe: string, currentVersion: string): Promise<boolean> => {
+  const record: string = `${exe}${STAGED_SUFFIX}`;
+  try {
+    const text: string = await fs.promises.readFile(record, "utf8");
+    await fs.promises.rm(record, { force: true });
+    const r: StagedRecord | null = parseStagedRecord(text);
+    if (!r || !isNewerVersion(r.version, currentVersion)) return false;
+    return sha256Hex(await fs.promises.readFile(`${exe}${NEW_SUFFIX}`)) === r.sha256;
+  } catch {
+    return false;
+  }
 };
 
 export const SWAP_TIMEOUT_SEC: number = 120;
@@ -135,13 +181,13 @@ export const swapCommand = (exe: string, relaunch: boolean, systemRoot: string |
 };
 
 /**
- * @description - 前回の更新で残った"<exe>.new"と"<exe>.old"を消す（消せなければ次回に回す）
+ * @description - 前回の更新で残った"<exe>.new"・"<exe>.old"・記録を消す（消せなければ次回に回す）
  * @param {string} exe - 現在のexeのパス
  * @return {Promise<void>} - 完了
  */
 export const cleanupUpdateFiles = async (exe: string): Promise<void> => {
   await Promise.all(
-    [NEW_SUFFIX, OLD_SUFFIX, PROBE_SUFFIX].map((s: string) =>
+    [NEW_SUFFIX, OLD_SUFFIX, STAGED_SUFFIX, PROBE_SUFFIX].map((s: string) =>
       fs.promises.rm(`${exe}${s}`, { force: true }).catch(() => undefined),
     ),
   );

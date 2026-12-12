@@ -253,7 +253,7 @@ describe("install", () => {
       timeoutMs: 600_000,
       onProgress: expect.any(Function),
     });
-    expect(files.stage).toHaveBeenCalledWith(EXE_PATH, NEW_EXE, sha256Hex(NEW_EXE));
+    expect(files.stage).toHaveBeenCalledWith(EXE_PATH, NEW_EXE, sha256Hex(NEW_EXE), "1.3.0");
     expect(onStatus.mock.calls.map(([x]) => [x.state, x.progress])).toEqual([
       ["downloading", 0],
       ["downloading", 0.5],
