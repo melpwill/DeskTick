@@ -13,10 +13,7 @@ pub struct AlertText {
 }
 
 fn non_blank(xs: &[String]) -> Vec<&str> {
-    xs.iter()
-        .map(String::as_str)
-        .filter(|s| !s.trim().is_empty())
-        .collect()
+    xs.iter().map(String::as_str).filter(|s| !s.trim().is_empty()).collect()
 }
 
 /// タイトルとランダムに選んだ本文を作る
@@ -24,15 +21,8 @@ fn non_blank(xs: &[String]) -> Vec<&str> {
 /// "{emoji}"はランダムに選んだ絵文字に置き換える。タイトルが空ならアラート名、
 /// それも空なら`fallback_title`を使う
 #[must_use]
-pub fn alert_text<R: Rng + ?Sized>(
-    alert: &AlertDef,
-    fallback_title: &str,
-    rng: &mut R,
-) -> AlertText {
-    let emoji = non_blank(&alert.emojis)
-        .choose(rng)
-        .copied()
-        .unwrap_or_default();
+pub fn alert_text<R: Rng + ?Sized>(alert: &AlertDef, fallback_title: &str, rng: &mut R) -> AlertText {
+    let emoji = non_blank(&alert.emojis).choose(rng).copied().unwrap_or_default();
     let fill = |s: &str| s.replace(EMOJI_PLACEHOLDER, emoji).trim().to_owned();
     let title = Some(fill(&alert.title))
         .filter(|t| !t.is_empty())
@@ -48,14 +38,8 @@ pub fn alert_text<R: Rng + ?Sized>(
 /// "#rrggbb"形式の色ならそのまま、そうでなければ既定の色を返す
 #[must_use]
 pub fn safe_color(color: &str) -> &str {
-    let is_hex_rgb = color.len() == 7
-        && color.starts_with('#')
-        && color.bytes().skip(1).all(|b| b.is_ascii_hexdigit());
-    if is_hex_rgb {
-        color
-    } else {
-        DEFAULT_ALERT_COLOR
-    }
+    let is_hex_rgb = color.len() == 7 && color.starts_with('#') && color.bytes().skip(1).all(|b| b.is_ascii_hexdigit());
+    if is_hex_rgb { color } else { DEFAULT_ALERT_COLOR }
 }
 
 #[cfg(test)]

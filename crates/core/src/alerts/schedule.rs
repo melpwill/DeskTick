@@ -43,11 +43,7 @@ fn matches_interval(iv: &IntervalSchedule, minute: MinuteOfDay) -> bool {
     let (Some(from), Some(to)) = (parse_hhmm(&iv.from), parse_hhmm(&iv.to)) else {
         return false;
     };
-    iv.enabled
-        && iv.minutes >= 1
-        && minute > from
-        && minute <= to
-        && u32::from(minute - from) % iv.minutes == 0
+    iv.enabled && iv.minutes >= 1 && minute > from && minute <= to && u32::from(minute - from) % iv.minutes == 0
 }
 
 /// `now`を含む1分間に、アラートを知らせるべきか
@@ -56,8 +52,7 @@ pub fn is_due(alert: &AlertDef, now: DateTime) -> bool {
     let minute = minute_of_day(now);
     alert.enabled
         && is_scheduled_day(&alert.schedule, now)
-        && (matches_times(&alert.schedule.times, minute)
-            || matches_interval(&alert.schedule.interval, minute))
+        && (matches_times(&alert.schedule.times, minute) || matches_interval(&alert.schedule.interval, minute))
 }
 
 #[cfg(test)]
@@ -101,9 +96,7 @@ mod tests {
 
     #[test]
     fn 不正な時刻は読まない() {
-        for s in [
-            "24:00", "12:60", "1200", "123:00", "12:5", "+1:00", "", "ab:cd",
-        ] {
+        for s in ["24:00", "12:60", "1200", "123:00", "12:5", "+1:00", "", "ab:cd"] {
             assert_eq!(parse_hhmm(s), None, "{s}");
         }
     }

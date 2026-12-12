@@ -43,11 +43,7 @@ impl TryFrom<u8> for DayOfWeek {
     type Error = InvalidDayOfWeek;
 
     fn try_from(n: u8) -> Result<Self, Self::Error> {
-        if n <= 6 {
-            Ok(Self(n))
-        } else {
-            Err(InvalidDayOfWeek(n))
-        }
+        if n <= 6 { Ok(Self(n)) } else { Err(InvalidDayOfWeek(n)) }
     }
 }
 
@@ -302,8 +298,7 @@ fn custom_alerts<'de, D>(deserializer: D) -> Result<Vec<AlertDef>, D::Error>
 where
     D: Deserializer<'de>,
 {
-    let entries = Vec::<Value>::deserialize(deserializer)?;
-    Ok(normalize_custom(entries))
+    Vec::<Value>::deserialize(deserializer).map(normalize_custom)
 }
 
 fn normalize_custom(entries: Vec<Value>) -> Vec<AlertDef> {
@@ -352,10 +347,7 @@ mod tests {
     fn 既定では固定のアラートのidが名前と一致し_カスタムはない() {
         let a = AlertsSettings::default();
         let ids: Vec<&str> = a.iter().map(|x| x.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            ["teiji", "stand", "water", "breakfast", "lunch", "dinner"]
-        );
+        assert_eq!(ids, ["teiji", "stand", "water", "breakfast", "lunch", "dinner"]);
         assert_eq!(a.custom, Vec::<AlertDef>::new());
     }
 
@@ -386,6 +378,38 @@ mod tests {
     }
 
     #[test]
+    fn 配列の要素はidだけを付けて既定値のアラートにする() {
+        let out = normalize_custom(vec![json!([1, 2]), json!({ "id": "a" })]);
+        assert_eq!(out, [AlertDef::new_custom("custom-0"), AlertDef::new_custom("a")]);
+    }
+
+    #[test]
+    fn idでアラートを探す() {
+        let a = AlertsSettings {
+            custom: vec![AlertDef::new_custom("c1")],
+            ..AlertsSettings::default()
+        };
+        assert_eq!(a.find("lunch").map(|x| x.name.as_str()), Some("昼食"));
+        assert_eq!(a.find("c1").map(|x| x.id.as_str()), Some("c1"));
+        assert_eq!(a.find("none"), None);
+    }
+
+    #[test]
+    fn 曜日は日曜日を0として数える() {
+        // 2026-10-11は日曜日
+        let sunday = jiff::civil::date(2026, 10, 11);
+        let days: Vec<u8> = (0..7)
+            .map(|i| {
+                u8::from(DayOfWeek::from(
+                    sunday.checked_add(jiff::Span::new().days(i)).unwrap().weekday(),
+                ))
+            })
+            .collect();
+        assert_eq!(days, [0, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(DayOfWeek::EVERY_DAY.map(u8::from), [0, 1, 2, 3, 4, 5, 6]);
+    }
+
+    #[test]
     fn 配列でないcustomは今の値のままにする() {
         let base = AlertsSettings {
             custom: vec![AlertDef::new_custom("c1")],
@@ -393,14 +417,14 @@ mod tests {
         };
         let out = overlay(&base, &json!({ "custom": "x" }));
         assert_eq!(out.custom, base.custom);
+        let mut raw = serde_json::to_value(&base).unwrap();
+        raw["custom"] = json!("x");
+        assert!(serde_json::from_value::<AlertsSettings>(raw).is_err());
     }
 
     #[test]
     fn 曜日は0から6だけを受け付ける() {
-        let s: AlertSchedule = overlay(
-            &AlertSchedule::new(&[]),
-            &json!({ "days": [0, 6, 7, 1.5, "1"] }),
-        );
+        let s: AlertSchedule = overlay(&AlertSchedule::new(&[]), &json!({ "days": [0, 6, 7, 1.5, "1"] }));
         assert_eq!(s.days, [DayOfWeek::SUNDAY, DayOfWeek::SATURDAY]);
     }
 
