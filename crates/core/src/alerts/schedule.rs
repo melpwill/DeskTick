@@ -21,7 +21,7 @@ pub fn parse_hhmm(s: &str) -> Option<MinuteOfDay> {
     Some(hour * MINUTES_PER_HOUR + minute)
 }
 
-fn minute_of_day(now: DateTime) -> MinuteOfDay {
+pub(super) fn minute_of_day(now: DateTime) -> MinuteOfDay {
     let hour = MinuteOfDay::try_from(now.hour()).unwrap_or_default();
     let minute = MinuteOfDay::try_from(now.minute()).unwrap_or_default();
     hour * MINUTES_PER_HOUR + minute
