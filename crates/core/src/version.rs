@@ -30,11 +30,7 @@ impl FromStr for Version {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         let mut parts = s.strip_prefix('v').unwrap_or(s).split('.').map(component);
         match (parts.next(), parts.next(), parts.next(), parts.next()) {
-            (Some(Some(major)), Some(Some(minor)), Some(Some(patch)), None) => Ok(Self {
-                major,
-                minor,
-                patch,
-            }),
+            (Some(Some(major)), Some(Some(minor)), Some(Some(patch)), None) => Ok(Self { major, minor, patch }),
             _ => Err(ParseVersionError(s.to_owned())),
         }
     }
@@ -59,11 +55,7 @@ mod tests {
     use super::*;
 
     const fn v(major: u32, minor: u32, patch: u32) -> Version {
-        Version {
-            major,
-            minor,
-            patch,
-        }
+        Version { major, minor, patch }
     }
 
     #[test]
