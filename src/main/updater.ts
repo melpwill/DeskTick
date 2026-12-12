@@ -48,9 +48,10 @@ export interface UpdateFiles {
    * @param {string} exe - exeのパス
    * @param {Uint8Array} data - 新しいexeの内容
    * @param {string} sha256 - 期待するSHA-256
+   * @param {string} version - 新しいexeのバージョン
    * @return {Promise<string>} - 書き込んだファイルのパス
    */
-  stage(exe: string, data: Uint8Array, sha256: string): Promise<string>;
+  stage(exe: string, data: Uint8Array, sha256: string, version: string): Promise<string>;
   /**
    * @description - 前回の更新で残ったファイルを消す
    * @param {string} exe - exeのパス
@@ -304,7 +305,7 @@ export const createUpdater = (opts: UpdaterOptions): Updater => {
       if (data.length !== manifest.size || sha256Hex(data) !== manifest.sha256) {
         throw new Error("ダウンロードしたファイルが壊れています");
       }
-      await opts.files.stage(target, data, manifest.sha256);
+      await opts.files.stage(target, data, manifest.sha256, manifest.version);
       pending = null;
       setStatus({ state: "ready", progress: null });
     } catch (e) {
