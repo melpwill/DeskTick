@@ -2,5 +2,6 @@ dist/
 release/
 coverage/
 node_modules/
+target/
 pnpm-lock.yaml
 config.json

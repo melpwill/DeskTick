@@ -61,3 +61,5 @@ Environment「release」には、デプロイできるタグをv*に限定する
 1. node scripts/keygen.mts <リポジトリの外のパス> で鍵ペアを作る
 2. 新しい公開鍵をUPDATE_PUBLIC_KEYSに追加したバージョンを、古い秘密鍵で署名してリリースする
 3. シークレットを新しい秘密鍵に替え、次のリリースで古い公開鍵を外す
+
+Rust版への移行中は、公開鍵がsrc/main/updateKeys.tsとcrates/core/src/update/mod.rsの両方にあります。2と3では両方を同じように変えてください。

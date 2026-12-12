@@ -5,6 +5,7 @@
 - Windows（exeのビルドと動作確認）
 - Node.js 26（.node-versionで固定）
 - pnpm 12（package.jsonのpackageManagerで固定。corepackで自動的に使われます）
+- Rust（stable、MSVC）とcargo-llvm-cov（crates/を変えるときだけ。`cargo install cargo-llvm-cov`で入れます）
 
 ## セットアップ
 
@@ -27,6 +28,15 @@ pnpm install
 | pnpm format / pnpm format:check | Prettierで整形/整形済みか確認                                     |
 | pnpm typecheck                  | TypeScriptの型チェック                                            |
 | pnpm test / pnpm test:coverage  | Vitest/カバレッジ付き（100%未満で失敗）                           |
+
+Rust版（crates/）のコマンドです。Rust版への移行中で、まだexeには使われていません。
+
+| コマンド                                  | 内容                                     |
+| ----------------------------------------- | ---------------------------------------- |
+| cargo fmt --all / cargo fmt --all --check | 整形/整形済みか確認                      |
+| cargo lint                                | clippy（警告もエラーにする）             |
+| cargo test                                | テスト                                   |
+| cargo cov                                 | カバレッジ付きのテスト（100%未満で失敗） |
 
 pnpm startに`-- --settings`を付けると、起動時に設定画面が開きます。  
 `--settings=alerts`のようにタブも指定できます。
@@ -93,6 +103,11 @@ src/
     configVersion.ts      config.jsonの版と、古い版からの変換
     version.ts            バージョン番号の解析と比較
     types.ts              共通の型定義
+crates/core/              Rust版のGUIに依存しない処理（移行中。src/main/とsrc/shared/の一部を移植したもの）
+  src/version.rs          バージョン番号の解析と比較
+  src/config/             設定の型・初期値・config.jsonの読み書き・版の変換
+  src/alerts/             アラートの型・初期値・通知判定・文面
+  src/update/             署名付きマニフェストの検証と公開鍵
 static/                   HTML とアイコン
 test/                     Vitest のテスト（main / renderer / shared）
 scripts/build.mts         esbuild によるバンドル
@@ -104,7 +119,8 @@ scripts/sign-release.mts  更新用マニフェストの作成と署名（CIで�
 ## config.jsonの形を変えるとき
 
 キーの追加だけなら、何もしなくても既定値で補われます。  
-キーの名前・場所・型・意味を変えるときは、src/shared/configVersion.tsのCONFIG_VERSIONを1つ上げ、MIGRATIONSに古い形からの変換を足してください。
+キーの名前・場所・型・意味を変えるときは、src/shared/configVersion.tsのCONFIG_VERSIONを1つ上げ、MIGRATIONSに古い形からの変換を足してください。  
+Rust版への移行中は、crates/core/src/config/migrate.rsのCONFIG_VERSIONとMIGRATIONSにも同じ変更を入れてください。
 
 ## リリース
 
