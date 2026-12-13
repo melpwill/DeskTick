@@ -13,11 +13,15 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 desktick-core = { path = "../core" }
+fontdb = "0.23"
 jiff.workspace = true
 rand.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.11", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
+url.workspace = true
 windows = { version = "0.61", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
 windows-registry = "0.101"
 
