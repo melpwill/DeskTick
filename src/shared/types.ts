@@ -13,12 +13,15 @@ export interface DisplayInfo {
   label: string;
 }
 
+export interface RuntimeVersion {
+  name: string;
+  version: string;
+}
+
 export interface AppInfo {
   productName: string;
   version: string;
-  electron: string;
-  chrome: string;
-  node: string;
+  runtimes: RuntimeVersion[];
   settingsPath: string;
   exePath: string;
 }

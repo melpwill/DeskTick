@@ -22,9 +22,11 @@ export interface AppInfoSource {
 export const buildAppInfo = (src: AppInfoSource): AppInfo => ({
   productName: src.productName,
   version: src.version,
-  electron: src.versions.electron,
-  chrome: src.versions.chrome,
-  node: src.versions.node,
+  runtimes: [
+    { name: "Electron", version: src.versions.electron },
+    { name: "Chromium", version: src.versions.chrome },
+    { name: "Node.js", version: src.versions.node },
+  ],
   settingsPath: src.settingsPath,
   exePath: src.exePath,
 });

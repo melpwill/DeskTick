@@ -80,15 +80,19 @@ describe("static content", () => {
 
     expect($("aboutName").textContent).toBe("DeskTick");
     expect($("aboutVersion").textContent).toBe("1.2.3");
-    expect($("aboutElectron").textContent).toBe("44.0.0");
-    expect($("aboutChrome").textContent).toBe("140.0");
-    expect($("aboutNode").textContent).toBe("24.0.0");
+    expect(
+      Array.from($("aboutRuntimes").querySelectorAll("tr")).map((tr) =>
+        Array.from(tr.children).map((c) => c.textContent),
+      ),
+    ).toEqual([
+      ["WebView2", "140.0"],
+      ["Tauri", "2.11.0"],
+    ]);
     expect($("aboutExe").textContent).toBe("C:/DeskTick.exe");
     expect($("aboutSettings").textContent).toBe("C:/config.json");
     expect(Array.from($("licenses").querySelectorAll("th")).map((th) => th.textContent)).toEqual([
-      "Electron",
       "lodash-es",
-      "Chromium / Node.js",
+      "そのほかのライブラリ",
     ]);
 
     expect(Array.from($("fontList").querySelectorAll("option")).map((o) => o.value)).toEqual(["Arial", "Meiryo"]);
