@@ -6,7 +6,18 @@ const PRODUCT: string = "DeskTick";
 const EXE_NAME: string = "DeskTick.exe";
 const MANIFEST_NAME: string = "DeskTick-update.json";
 const SIGNATURE_NAME: string = `${MANIFEST_NAME}.sig`;
-const KEYS_FILE: string = "src/main/updateKeys.ts";
+const KEYS_FILE: string = "crates/core/src/update/mod.rs";
+const WORKSPACE_VERSION: RegExp = /^\[workspace\.package\]$[^[]*?^version = "([^"]+)"$/m;
+
+/**
+ * @description - Cargo.tomlのworkspaceのバージョンを読み込む
+ * @return {string} - バージョン
+ */
+const loadVersion = (): string => {
+  const version: string | undefined = WORKSPACE_VERSION.exec(readFileSync("Cargo.toml", "utf8"))?.[1];
+  if (!version) throw new Error("Cargo.toml の [workspace.package] に version がありません");
+  return version;
+};
 
 /**
  * @description - アプリに埋め込んだ公開鍵を読み込む
@@ -35,7 +46,7 @@ const loadPrivateKey = (): KeyObject => {
  * @return {void} - なし
  */
 const main = (dir: string): void => {
-  const version: string = JSON.parse(readFileSync("package.json", "utf8")).version;
+  const version: string = loadVersion();
   const exe: Buffer = readFileSync(join(dir, EXE_NAME));
   const manifest: Buffer = Buffer.from(
     `${JSON.stringify(

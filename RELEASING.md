@@ -2,7 +2,7 @@
 
 ## 手順
 
-1. package.jsonのバージョンを上げてコミットする
+1. Cargo.tomlの`[workspace.package]`のバージョンを上げ、`cargo check`でCargo.lockも更新してコミットする
 2. 同じバージョンのタグ（例：v1.1.0）を作ってpushする
 3. CIが作ったプレリリースのexeをダウンロードし、起動して動作を確かめる
 4. 正式なリリースにする（`gh release edit v1.1.0 --prerelease=false --latest`）
@@ -13,8 +13,9 @@ ghを使わない場合は、リリースの編集画面で「Set as a pre-relea
 
 | ジョブ        | 内容                                                                                    |
 | ------------- | --------------------------------------------------------------------------------------- |
-| check / test  | lint・整形・型チェック・テスト                                                          |
-| build-windows | タグとpackage.jsonのバージョンが一致するか確かめ、exeをビルドする                       |
+| check / test  | TypeScriptのlint・整形・型チェック・テスト                                              |
+| rust          | Rustの整形・clippy・テスト（coreはカバレッジ100%）                                      |
+| build-windows | タグとCargo.tomlのバージョンが一致するか確かめ、exeをビルドする                         |
 | sign          | 更新用のマニフェスト（DeskTick-update.json）を作って署名する                            |
 | release       | GitHubのリリースを作り、DeskTick.exe・config.json・DeskTick-update.json・.sigを添付する |
 
@@ -26,8 +27,8 @@ CIはプレリリースとして作ります。
 
 ## 更新の処理を変えたとき
 
-更新の処理（src/main/updater.ts、src/main/updateFiles.tsなど）を変えたときは、変えたバージョンから次のバージョンへ実際に更新できるかを確かめてから出します。  
-手元のテストだけでは足りません。exeはportable形式のスタブから起動され、アプリはジョブの中で動くため、終了後も動き続ける処理（exeの差し替え）は本物のexeでしか確かめられません（v1.1.0〜v1.2.0の自動更新が失敗した原因）。
+更新の処理（crates/core/src/update/、crates/app/src/update.rsなど）を変えたときは、変えたバージョンから次のバージョンへ実際に更新できるかを確かめてから出します。  
+手元のテストだけでは足りません。終了するときや起動し直すときの処理（exeの差し替え）は、本物のexeでしか確かめられません（v1.1.0〜v1.2.0の自動更新が失敗した原因）。
 
 プレリリースはアプリから見えないため、中身が同じでバージョンだけ違うものを2つ作って確かめ、新しい方をそのまま正式なリリースにします（例：v1.2.3で確かめてv1.2.4を出す）。  
 immutable releasesを有効にしているため、一度公開したリリースのタグ名は、削除しても使い直せません。確認に使った番号は欠番になります。
@@ -43,14 +44,11 @@ immutable releasesを有効にしているため、一度公開したリリー�
 失敗したら、すぐにv1.2.4をプレリリースに戻します（`gh release edit v1.2.4 --prerelease`）。  
 `gh release view --json tagName`で、それより前のバージョンが最新に戻ったことを確かめてください（戻っていなければ`gh release edit <前のタグ> --latest`）。
 
-差し替えが起きないときは、イベントビューアーの「Windows PowerShell」ログで、差し替え用のPowerShellが起動（ID 400）・終了（ID 403）したかを確かめられます。  
-起動役と差し替え用の2つが記録されていれば、ヘルパーは動いています。記録がなければ、アプリと一緒に終了させられています。
-
 ## 署名の鍵
 
 署名の秘密鍵は、GitHubのEnvironment「release」のシークレットUPDATE_SIGNING_KEYに置きます。  
 秘密鍵を扱うジョブ（sign）では、依存パッケージを入れずにNode.jsの標準機能だけで署名します（scripts/sign-release.mts）。
-アプリに埋め込んだ公開鍵（src/main/updateKeys.ts）で検証できない場合、リリースは作られません。
+アプリに埋め込んだ公開鍵（crates/core/src/update/mod.rs）で検証できない場合、リリースは作られません。
 
 Environment「release」には、デプロイできるタグをv*に限定する、承認者を付けるなどの保護を設定する。
 

@@ -32,8 +32,11 @@ beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "desktick-sign-"));
   out = path.join(dir, "release");
   fs.mkdirSync(out);
-  fs.mkdirSync(path.join(dir, "src/main"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ version: "2.0.0" }));
+  fs.mkdirSync(path.join(dir, "crates/core/src/update"), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "Cargo.toml"),
+    '[workspace]\nmembers = ["crates/core"]\n\n[workspace.package]\nversion = "2.0.0"\nedition = "2024"\n',
+  );
   fs.writeFileSync(path.join(out, "DeskTick.exe"), EXE);
 });
 
@@ -48,8 +51,8 @@ afterEach(() => {
  */
 const writeKeys = (keys: string[]): void => {
   fs.writeFileSync(
-    path.join(dir, "src/main/updateKeys.ts"),
-    `export const UPDATE_PUBLIC_KEYS: readonly string[] = [${keys.map((k) => `"${k}"`).join(", ")}];\n`,
+    path.join(dir, "crates/core/src/update/mod.rs"),
+    `pub const UPDATE_PUBLIC_KEYS: &[&str] = &[${keys.map((k) => `"${k}"`).join(", ")}];\n`,
   );
 };
 
@@ -79,6 +82,14 @@ describe("scripts/sign-release.mts", () => {
 
   it("秘密鍵がなければ失敗する", () => {
     writeKeys([keyPair().pub]);
-    expect(() => run({ UPDATE_SIGNING_KEY: "" })).toThrow();
+    expect(() => run({ UPDATE_SIGNING_KEY: "" })).toThrow(/UPDATE_SIGNING_KEY/);
+  });
+
+  it("Cargo.tomlのworkspaceにバージョンがなければ失敗する", () => {
+    const key = keyPair();
+    writeKeys([key.pub]);
+    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nversion = "2.0.0"\n');
+    expect(() => run({ UPDATE_SIGNING_KEY: key.pem })).toThrow(/version/);
+    expect(fs.existsSync(path.join(out, MANIFEST_NAME))).toBe(false);
   });
 });
