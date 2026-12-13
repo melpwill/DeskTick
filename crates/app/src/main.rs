@@ -55,6 +55,7 @@ fn setup(app: &AppHandle, ntp_wake: Receiver<()>, update_commands: Receiver<Upda
         ntp::wake(&shared);
     }
     ntp::spawn(app.clone(), ntp_wake);
+    ntp::watch_resume(app.clone());
     alerts::spawn(app.clone());
     update::spawn(app.clone(), update_commands);
     config::spawn(app.clone());

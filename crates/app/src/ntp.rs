@@ -3,7 +3,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
-use desktick_core::ntp::{NtpClient, NtpStatus, SyncTicket, UdpNtpClient};
+use desktick_core::ntp::{NtpClient, NtpStatus, RESUME_POLL, SyncTicket, UdpNtpClient, slept};
 use jiff::Timestamp;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -38,6 +38,22 @@ pub(crate) fn sync_now(app: &AppHandle, shared: &Shared) -> NtpStatus {
         run(app, shared, &ticket);
     }
     lock(&shared.ntp).status().clone()
+}
+
+/// スリープからの復帰を見つけたら、すぐ同期するよう知らせる
+pub(crate) fn watch_resume(app: AppHandle) {
+    thread::spawn(move || {
+        let shared = Arc::clone(&app.state::<Arc<Shared>>());
+        let mut before = Timestamp::now();
+        loop {
+            thread::sleep(RESUME_POLL);
+            let now = Timestamp::now();
+            if slept(RESUME_POLL, before, now) {
+                wake(&shared);
+            }
+            before = now;
+        }
+    });
 }
 
 /// NTPのスレッドを動かす。`wake`に送られるか、予定の時刻になったら同期する
