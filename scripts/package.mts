@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { ClockSettings } from "@/shared/settings";
 
 const OUT_DIR: string = "release/DeskTick";
-const BUILT_EXE: string = "release/DeskTick.exe";
+const BUILT_EXE: string = process.argv[2] ?? "release/DeskTick.exe";
 
 /**
  * @description - TypeScript のソースから初期設定を読み込む
