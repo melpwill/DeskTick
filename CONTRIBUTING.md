@@ -19,27 +19,28 @@ pnpm install
 
 ## コマンド
 
-| コマンド                        | 内容                                                              |
-| ------------------------------- | ----------------------------------------------------------------- |
-| pnpm start                      | ビルドして開発起動（プロジェクト直下のconfig.jsonを使用）         |
-| pnpm dist                       | exeをビルドし、release/DeskTick/にDeskTick.exeとconfig.jsonを出力 |
-| pnpm check                      | 下の4つをまとめて実行                                             |
-| pnpm lint                       | ESLint                                                            |
-| pnpm format / pnpm format:check | Prettierで整形/整形済みか確認                                     |
-| pnpm typecheck                  | TypeScriptの型チェック                                            |
-| pnpm test / pnpm test:coverage  | Vitest/カバレッジ付き（100%未満で失敗）                           |
+| コマンド                        | 内容                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| pnpm start                      | ビルドして開発起動（プロジェクト直下のconfig.jsonを使用）                     |
+| pnpm dist                       | Electron版のexeをビルドし、release/DeskTick/にDeskTick.exeとconfig.jsonを出力 |
+| pnpm check                      | 下の4つをまとめて実行                                                         |
+| pnpm lint                       | ESLint                                                                        |
+| pnpm format / pnpm format:check | Prettierで整形/整形済みか確認                                                 |
+| pnpm typecheck                  | TypeScriptの型チェック                                                        |
+| pnpm test / pnpm test:coverage  | Vitest/カバレッジ付き（100%未満で失敗）                                       |
 
-Rust版（crates/）のコマンドです。Rust版への移行中で、まだ配布はしていません。
+Rust版（crates/）のコマンドです。CIがビルドして配布するのは、Rust版のexeです。
 
-| コマンド                                  | 内容                                                                 |
-| ----------------------------------------- | -------------------------------------------------------------------- |
-| pnpm build:web                            | Rust版に埋め込む画面をdist/web/に出力（appのビルド・lintの前に必要） |
-| cargo run -p desktick                     | 開発起動（プロジェクト直下のconfig.jsonを使用）                      |
-| cargo build --release -p desktick         | exeをtarget/release/desktick.exeに出力                               |
-| cargo fmt --all / cargo fmt --all --check | 整形/整形済みか確認                                                  |
-| cargo lint                                | clippy（警告もエラーにする）                                         |
-| cargo test                                | テスト                                                               |
-| cargo cov                                 | coreのカバレッジ付きのテスト（100%未満で失敗）                       |
+| コマンド                                             | 内容                                                                 |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| pnpm build:web                                       | Rust版に埋め込む画面をdist/web/に出力（appのビルド・lintの前に必要） |
+| cargo run -p desktick                                | 開発起動（プロジェクト直下のconfig.jsonを使用）                      |
+| cargo build --release -p desktick                    | exeをtarget/release/desktick.exeに出力                               |
+| node scripts/package.mts target/release/desktick.exe | release/DeskTick/にDeskTick.exeとconfig.jsonを出力                   |
+| cargo fmt --all / cargo fmt --all --check            | 整形/整形済みか確認                                                  |
+| cargo lint                                           | clippy（警告もエラーにする）                                         |
+| cargo test                                           | テスト                                                               |
+| cargo cov                                            | coreのカバレッジ付きのテスト（100%未満で失敗）                       |
 
 pnpm startに`-- --settings`を付けると、起動時に設定画面が開きます。  
 `--settings=alerts`のようにタブも指定できます。
