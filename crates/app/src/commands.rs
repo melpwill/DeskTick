@@ -18,7 +18,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::autostart::{self, AutoStartInfo};
 use crate::state::{Shared, lock, report};
 use crate::update::{self, UpdateCommand};
-use crate::{PRODUCT_NAME, alerts, clock, dialogs, fonts, ntp, screen, settings, settings_window, tray};
+use crate::{PRODUCT_NAME, alerts, clock, dialogs, fonts, message, ntp, screen, settings, settings_window, tray};
 
 /// 通信などで待つ処理を、メインスレッドとTauriの非同期ランタイムの外で動かす
 async fn blocking<T: Send + 'static>(
@@ -120,7 +120,7 @@ pub(crate) fn autostart_get(shared: State<'_, Arc<Shared>>) -> AutoStartInfo {
 pub(crate) fn autostart_set(shared: State<'_, Arc<Shared>>, enabled: bool) -> AutoStartInfo {
     let exe = shared.paths.exe.as_deref();
     if let Some(Err(e)) = exe.map(|e| autostart::set(e, enabled)) {
-        report("自動起動を切り替えられませんでした", e);
+        message::error_async("自動起動を切り替えられませんでした", e);
     }
     autostart::info(exe)
 }
@@ -171,12 +171,12 @@ pub(crate) fn open_settings_folder(app: AppHandle, shared: State<'_, Arc<Shared>
     let path = {
         let mut store = lock(&shared.store);
         if let Err(e) = store.save() {
-            report("設定を保存できませんでした", e);
+            message::save_failed(e);
         }
         store.path().to_path_buf()
     };
     if let Err(e) = app.opener().reveal_item_in_dir(path) {
-        report("設定のフォルダーを開けませんでした", e);
+        message::error_async("設定のフォルダーを開けませんでした", e);
     }
 }
 

@@ -1,9 +1,8 @@
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::page::query_script;
-use crate::screen;
-use crate::state::report;
 use crate::{PRODUCT_NAME, WEBVIEW_ARGS};
+use crate::{message, screen};
 
 const LABEL: &str = "settings";
 
@@ -32,14 +31,14 @@ fn bring_to_front(app: &AppHandle, window: &WebviewWindow, tab: &str) -> tauri::
     window.set_focus()
 }
 
-/// 設定画面を開く。開いていれば、指定のタブに切り替えて前に出す
+/// 設定画面を開く
 pub(crate) fn open(app: &AppHandle, tab: &str) {
     let result = match app.get_webview_window(LABEL) {
         Some(window) => bring_to_front(app, &window, tab),
         None => create(app, tab).map(drop),
     };
     if let Err(e) = result {
-        report("設定画面を開けませんでした", e);
+        message::error_async("設定画面を開けませんでした", e);
     }
 }
 
@@ -64,6 +63,6 @@ pub(crate) fn open_licenses(app: &AppHandle) {
         None => create_licenses(app).map(drop),
     };
     if let Err(e) = result {
-        report("ライセンスの一覧を開けませんでした", e);
+        message::error_async("ライセンスの一覧を開けませんでした", e);
     }
 }
