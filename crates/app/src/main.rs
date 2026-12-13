@@ -18,6 +18,7 @@ mod state;
 mod toast;
 mod tray;
 mod update;
+mod webview2;
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
@@ -75,7 +76,7 @@ fn open_settings_from_args(app: &AppHandle, args: impl IntoIterator<Item = Strin
 
 fn main() {
     let paths = Paths::resolve();
-    if paths.exe.as_deref().is_some_and(update::apply_staged) {
+    if paths.exe.as_deref().is_some_and(update::apply_staged) || !webview2::ensure_installed() {
         return;
     }
     let (ntp_tx, ntp_rx) = mpsc::channel();
