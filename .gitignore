@@ -5,3 +5,4 @@ config.json
 coverage/
 .pnpm-store/
 target/
+crates/app/gen/
