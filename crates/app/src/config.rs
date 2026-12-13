@@ -5,8 +5,8 @@ use std::time::{Duration, SystemTime};
 
 use tauri::{AppHandle, Manager};
 
-use crate::settings;
-use crate::state::{Shared, lock, report};
+use crate::state::{Shared, lock};
+use crate::{message, settings};
 
 /// 変更を保存する間隔と、手で編集されたかを見る間隔
 const INTERVAL: Duration = Duration::from_secs(1);
@@ -22,7 +22,7 @@ fn sync(app: &AppHandle, shared: &Shared, edited: bool) {
         let mut store = lock(&shared.store);
         if store.is_dirty() {
             if let Err(e) = store.save() {
-                report("設定を保存できませんでした", e);
+                message::save_failed(e);
             }
             None
         } else if edited {

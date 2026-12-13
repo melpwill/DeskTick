@@ -6,8 +6,8 @@ use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 use windows::core::HSTRING;
 
-use crate::PRODUCT_NAME;
 use crate::state::report;
+use crate::{PRODUCT_NAME, message};
 
 pub(crate) const APP_USER_MODEL_ID: &str = "jp.melpwill.desktick";
 const ICON: &[u8] = include_bytes!("../../../static/icon.png");
@@ -41,5 +41,6 @@ fn try_show(title: &str, body: &str) -> windows::core::Result<()> {
 pub(crate) fn show(title: &str, body: &str) {
     if let Err(e) = try_show(title, body) {
         report("トーストを表示できませんでした", e);
+        message::info_async(title, body);
     }
 }

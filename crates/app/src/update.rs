@@ -8,23 +8,25 @@ use std::time::Instant;
 
 use desktick_core::net::{BlockingHttpClient, UrlPolicy};
 use desktick_core::update::{
-    FIRST_CHECK_DELAY, FsUpdateFiles, GitHubPolicy, RELEASES_PAGE, TICK_INTERVAL, UPDATE_PUBLIC_KEYS, UpdateEvents,
-    UpdateState, UpdateStatus, Updater, UpdaterConfig, swap_in, take_staged, trusted_keys,
+    FIRST_CHECK_DELAY, FsUpdateFiles, GitHubPolicy, PromptAction, PromptLevel, RELEASES_PAGE, TICK_INTERVAL,
+    UPDATE_PUBLIC_KEYS, UpdateEvents, UpdateState, UpdateStatus, Updater, UpdaterConfig, swap_in, take_staged,
+    trusted_keys, update_prompt,
 };
 use desktick_core::version::Version;
 use jiff::Timestamp;
+use rfd::MessageLevel;
 use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
 use crate::state::{Shared, lock, report};
-use crate::{PRODUCT_NAME, settings, toast, tray};
+use crate::{PRODUCT_NAME, message, settings, toast, tray};
 
 /// 確認・更新の結果の返し先
 #[derive(Debug)]
 pub(crate) enum Reply {
-    Toast,
+    Prompt(AppHandle),
     Caller(Sender<UpdateStatus>),
 }
 
@@ -55,14 +57,14 @@ pub(crate) fn initial_status() -> UpdateStatus {
 fn relaunch(exe: &Path) -> bool {
     Command::new(exe)
         .spawn()
-        .map_err(|e| report("新しいバージョンを起動できませんでした", e))
+        .map_err(|e| message::error("新しいバージョンを起動できませんでした", e))
         .is_ok()
 }
 
 pub(crate) fn apply_staged(exe: &Path) -> bool {
     current_version().is_some_and(|v| take_staged(exe, &v))
         && swap_in(exe)
-            .map_err(|e| report("更新を適用できませんでした", e))
+            .map_err(|e| message::error("更新を適用できませんでした", e))
             .is_ok()
         && relaunch(exe)
 }
@@ -87,39 +89,44 @@ impl UpdateEvents for Events {
     }
 }
 
-/// メニューから確認・更新したときに、結果をトーストで知らせる
-fn announce(status: &UpdateStatus) {
-    let latest = status.latest_version.as_deref().unwrap_or_default();
-    match status.state {
-        UpdateState::Latest => toast::show(&format!("最新のバージョン (v{}) です", status.current_version), ""),
-        UpdateState::Available => toast::show(
-            &format!("{PRODUCT_NAME} v{latest} があります"),
-            status
-                .install_blocked
-                .as_deref()
-                .unwrap_or("トレイのメニューから更新できます。"),
-        ),
-        UpdateState::Ready => toast::show(
-            &format!("{PRODUCT_NAME} v{latest} に更新しました"),
-            "トレイのメニューから再起動すると、新しいバージョンになります。",
-        ),
-        UpdateState::Error => toast::show(
-            "更新を確認できませんでした",
-            status.error.as_deref().unwrap_or_default(),
-        ),
-        UpdateState::Idle | UpdateState::Checking | UpdateState::Downloading => {}
+/// メニューから確認・更新した結果を、メッセージボックスで尋ねる
+fn prompt(app: &AppHandle, status: &UpdateStatus) {
+    let Some(p) = update_prompt(PRODUCT_NAME, status) else {
+        return;
+    };
+    let level = match p.level {
+        PromptLevel::Info => MessageLevel::Info,
+        PromptLevel::Warning => MessageLevel::Warning,
+    };
+    let labels: Vec<&str> = p.buttons.iter().map(|(_, l)| *l).collect();
+    let chosen = message::ask(level, message::text(&p.message, &p.detail), &labels);
+    match chosen.map_or(PromptAction::Close, |i| p.action_at(i)) {
+        PromptAction::Install => send(app, UpdateCommand::Install(Reply::Prompt(app.clone()))),
+        PromptAction::OpenRelease => open_release_page(app),
+        PromptAction::Restart => restart(app),
+        PromptAction::Close => {}
     }
+}
+
+/// 尋ねている間も呼び出し元を止めないよう、別のスレッドで出す
+fn prompt_async(app: &AppHandle, status: UpdateStatus) {
+    let app = app.clone();
+    thread::spawn(move || prompt(&app, &status));
 }
 
 impl Reply {
     fn send(self, status: &UpdateStatus) {
         match self {
-            Self::Toast => announce(status),
+            Self::Prompt(app) => prompt_async(&app, status.clone()),
             Self::Caller(tx) => {
                 let _ = tx.send(status.clone());
             }
         }
     }
+}
+
+fn send(app: &AppHandle, command: UpdateCommand) {
+    let _ = app.state::<Arc<Shared>>().update_tx.send(command);
 }
 
 pub(crate) fn spawn(app: AppHandle, commands: Receiver<UpdateCommand>) {
@@ -170,12 +177,11 @@ pub(crate) fn request(shared: &Shared, command: fn(Reply) -> UpdateCommand) -> U
 pub(crate) fn on_menu(app: &AppHandle) {
     let shared = app.state::<Arc<Shared>>();
     let state = lock(&shared.update).state;
-    let command = match state {
-        UpdateState::Ready => return restart(app),
-        UpdateState::Available => UpdateCommand::Install(Reply::Toast),
-        _ => UpdateCommand::Check(Reply::Toast),
-    };
-    let _ = shared.update_tx.send(command);
+    match state {
+        UpdateState::Ready => restart(app),
+        UpdateState::Available => prompt_async(app, lock(&shared.update).clone()),
+        _ => send(app, UpdateCommand::Check(Reply::Prompt(app.clone()))),
+    }
 }
 
 pub(crate) fn skip(app: &AppHandle) {
@@ -191,7 +197,7 @@ pub(crate) fn open_release_page(app: &AppHandle) {
         return;
     }
     if let Err(e) = app.opener().open_url(url, None::<&str>) {
-        report("リリースページを開けませんでした", e);
+        message::error_async("リリースページを開けませんでした", e);
     }
 }
 
@@ -212,7 +218,7 @@ pub(crate) fn on_exit(app: &AppHandle) {
         return;
     };
     if let Err(e) = swap_in(exe) {
-        report("更新を適用できませんでした", e);
+        message::error("更新を適用できませんでした", e);
         return;
     }
     if shared.relaunch.load(Ordering::SeqCst) {

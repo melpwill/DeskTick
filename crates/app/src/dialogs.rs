@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 use crate::page::query_script;
 use crate::screen::{set_bounds, work_area};
 use crate::state::{Shared, lock, report};
-use crate::{PRODUCT_NAME, WEBVIEW_ARGS};
+use crate::{PRODUCT_NAME, WEBVIEW_ARGS, message};
 
 const LABEL_PREFIX: &str = "alert-";
 const GAP: i32 = 12;
@@ -97,6 +97,7 @@ pub(crate) fn show(app: &AppHandle, text: &AlertText, color: &str) {
         }
         Err(e) => {
             report("ダイアログ通知を出せませんでした", e);
+            message::info_async(&text.title, &text.body);
             closed(app, &label);
         }
     }

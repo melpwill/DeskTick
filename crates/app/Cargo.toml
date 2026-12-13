@@ -16,6 +16,7 @@ desktick-core = { path = "../core" }
 fontdb = "0.23"
 jiff.workspace = true
 rand.workspace = true
+rfd = { version = "0.16", default-features = false, features = ["common-controls-v6"] }
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2.11", features = ["tray-icon"] }
