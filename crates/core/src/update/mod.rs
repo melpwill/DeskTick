@@ -2,6 +2,7 @@ mod digest;
 mod files;
 mod github;
 mod manifest;
+mod prompt;
 mod updater;
 
 pub use digest::{ParseDigestError, Sha256Digest};
@@ -13,6 +14,7 @@ pub use manifest::{
     ExeName, MANIFEST_NAME, MAX_EXE_BYTES, MAX_MANIFEST_BYTES, MAX_SIGNATURE_BYTES, ManifestError, SIGNATURE_NAME,
     UpdateManifest, parse_manifest, trusted_keys, verify_signature,
 };
+pub use prompt::{PromptAction, PromptLevel, UpdatePrompt, update_prompt};
 pub use updater::{
     CHECK_INTERVAL, FIRST_CHECK_DELAY, InstallBlocked, RETRY_INTERVAL, TICK_INTERVAL, UpdateError, UpdateEvents,
     UpdateState, UpdateStatus, Updater, UpdaterConfig,
