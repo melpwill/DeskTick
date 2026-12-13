@@ -10,6 +10,10 @@
         color: #222;
       }
       h2 {
+        margin-top: 40px;
+        font-size: 18px;
+      }
+      h3 {
         margin-top: 32px;
         font-size: 16px;
       }
@@ -27,14 +31,20 @@
   </head>
   <body>
     <h1>ライセンスの一覧</h1>
-    <p>DeskTickのexeに含まれるRustのライブラリと、そのライセンスです。</p>
+    <p>DeskTickのexeに含まれるライブラリと、そのライセンスです。</p>
+    <ul>
+      <li><a href="#rust">Rustのライブラリ</a></li>
+      <li><a href="#npm">JavaScriptのライブラリ</a></li>
+    </ul>
+    <h2 id="rust">Rustのライブラリ</h2>
+    <p>各ライブラリのソースコードは、crates.io（https://crates.io/）から入手できます。</p>
     <ul>
       {{#each overview}}
       <li><a href="#{{id}}">{{name}}</a>（{{count}}）</li>
       {{/each}}
     </ul>
     {{#each licenses}}
-    <h2 id="{{id}}">{{name}}</h2>
+    <h3 id="{{id}}">{{name}}</h3>
     <ul class="crates">
       {{#each used_by}}
       <li>{{crate.name}} {{crate.version}}</li>
@@ -42,5 +52,8 @@
     </ul>
     <pre>{{text}}</pre>
     {{/each}}
+    <h2 id="npm">JavaScriptのライブラリ</h2>
+    <p>画面のJavaScriptに含まれるライブラリです。</p>
+    <!-- npm-licenses -->
   </body>
 </html>
