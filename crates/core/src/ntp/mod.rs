@@ -1,9 +1,11 @@
 mod client;
 mod packet;
+mod resume;
 mod sync;
 
 pub use client::UdpNtpClient;
 pub use packet::NtpSample;
+pub use resume::{RESUME_POLL, slept};
 pub use sync::{NtpStatus, NtpSync, SyncTicket};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
