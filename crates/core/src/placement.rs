@@ -118,6 +118,19 @@ pub fn content_size(width: f64, height: f64) -> Size {
     }
 }
 
+/// 作業領域に収まるように縮めて、真ん中に置く
+#[must_use]
+pub fn centered_within(work_area: Rect, size: Size) -> Rect {
+    let width = size.width.min(work_area.width);
+    let height = size.height.min(work_area.height);
+    Rect {
+        x: work_area.x + (work_area.width - width) / 2,
+        y: work_area.y + (work_area.height - height) / 2,
+        width,
+        height,
+    }
+}
+
 #[must_use]
 pub fn stack_bounds(work_area: Rect, sizes: &[Size], gap: i32) -> Vec<Rect> {
     sizes
@@ -194,6 +207,38 @@ mod tests {
             margin_x: 12,
             margin_y: 8,
         }
+    }
+
+    #[test]
+    fn 作業領域に収まる大きさなら縮めずに真ん中に置く() {
+        let size = Size {
+            width: 860,
+            height: 680,
+        };
+        assert_eq!(
+            centered_within(WORK, size),
+            Rect {
+                x: 630,
+                y: 180,
+                width: 860,
+                height: 680,
+            }
+        );
+    }
+
+    #[test]
+    fn 作業領域より大きければ作業領域に縮める() {
+        let small = Rect {
+            x: 0,
+            y: 0,
+            width: 1280,
+            height: 600,
+        };
+        let size = Size {
+            width: 1400,
+            height: 680,
+        };
+        assert_eq!(centered_within(small, size), small);
     }
 
     #[test]

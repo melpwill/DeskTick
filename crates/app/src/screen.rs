@@ -1,5 +1,5 @@
 use desktick_core::config::ClockSettings;
-use desktick_core::placement::{Display, DisplayInfo, Rect, Size, display_infos, pick_display};
+use desktick_core::placement::{Display, DisplayInfo, Rect, Size, centered_within, display_infos, pick_display};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Monitor, WebviewWindow};
 
 fn logical_rect(position: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>, scale: f64) -> Rect {
@@ -28,6 +28,25 @@ pub(crate) fn bounds(window: &WebviewWindow) -> tauri::Result<Rect> {
         window.outer_size()?,
         window.scale_factor()?,
     ))
+}
+
+/// 枠を含めて作業領域に収まるように縮めて、真ん中に置く
+pub(crate) fn center_in_work_area(window: &WebviewWindow) -> tauri::Result<()> {
+    let Some(monitor) = window.current_monitor()?.or(window.primary_monitor()?) else {
+        return Ok(());
+    };
+    let area = monitor.work_area();
+    let outer = bounds(window)?;
+    let inner = window.inner_size()?.to_logical::<i32>(window.scale_factor()?);
+    let fitted = centered_within(
+        logical_rect(area.position, area.size, monitor.scale_factor()),
+        outer.size(),
+    );
+    window.set_size(LogicalSize::new(
+        fitted.width - (outer.width - inner.width),
+        fitted.height - (outer.height - inner.height),
+    ))?;
+    window.set_position(LogicalPosition::new(fitted.x, fitted.y))
 }
 
 pub(crate) fn set_bounds(window: &WebviewWindow, r: Rect) -> tauri::Result<()> {
