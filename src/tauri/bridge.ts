@@ -122,15 +122,15 @@ const setUpClockWindow = (): void => {
 };
 
 /**
- * @description - ダイアログ通知のドラッグと、OKで閉じる操作を受け持つ
+ * @description - ダイアログ通知のドラッグを受け持つ
  * @return {void}
  */
 const setUpAlertDialog = (): void => {
   const card: HTMLElement | null = document.getElementById("card");
   if (!card || !location.pathname.endsWith("/alert.html")) return;
   dragWindowBy(card);
-  window.close = (): void => send("alert_dialog_close");
 };
 
+window.close = (): void => send("window_close");
 setUpClockWindow();
 setUpAlertDialog();
