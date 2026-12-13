@@ -90,10 +90,7 @@ describe("static content", () => {
     ]);
     expect($("aboutExe").textContent).toBe("C:/DeskTick.exe");
     expect($("aboutSettings").textContent).toBe("C:/config.json");
-    expect(Array.from($("licenses").querySelectorAll("th")).map((th) => th.textContent)).toEqual([
-      "lodash-es",
-      "そのほかのライブラリ",
-    ]);
+    expect($("openLicenses").textContent).toBe("ライセンスの一覧を開く");
 
     expect(Array.from($("fontList").querySelectorAll("option")).map((o) => o.value)).toEqual(["Arial", "Meiryo"]);
     expect($<HTMLInputElement>("fontFamily").placeholder).toBe("");
