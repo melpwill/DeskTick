@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -39,3 +40,19 @@ for (const name of readdirSync("static")) {
     .replace(RENDERER_SCRIPT, BRIDGE_SCRIPT + RENDERER_SCRIPT);
   writeFileSync(path.join(staticOut, name), html);
 }
+
+execFileSync(
+  "cargo",
+  [
+    "about",
+    "generate",
+    "--manifest-path",
+    "crates/app/Cargo.toml",
+    "--config",
+    "crates/app/about.toml",
+    "--output-file",
+    path.join(staticOut, "licenses.html"),
+    "crates/app/about.hbs",
+  ],
+  { stdio: "inherit" },
+);

@@ -5,7 +5,9 @@
 - Windows（exeのビルドと動作確認）
 - Node.js 26（.node-versionで固定）
 - pnpm 12（package.jsonのpackageManagerで固定。corepackで自動的に使われます）
-- Rust（stable、MSVC）とcargo-llvm-cov（crates/を変えるときだけ。`cargo install cargo-llvm-cov`で入れます）
+- Rust（stable、MSVC）
+- cargo-about（`pnpm build:web`でライセンスの一覧を作るため。`cargo install cargo-about --locked --features cli`で入れます）
+- cargo-llvm-cov（crates/を変えるときだけ。`cargo install cargo-llvm-cov`で入れます）
 
 ## セットアップ
 
@@ -31,16 +33,16 @@ pnpm install
 
 Rust版（crates/）のコマンドです。CIがビルドして配布するのは、Rust版のexeです。
 
-| コマンド                                             | 内容                                                                 |
-| ---------------------------------------------------- | -------------------------------------------------------------------- |
-| pnpm build:web                                       | Rust版に埋め込む画面をdist/web/に出力（appのビルド・lintの前に必要） |
-| cargo run -p desktick                                | 開発起動（プロジェクト直下のconfig.jsonを使用）                      |
-| cargo build --release -p desktick                    | exeをtarget/release/desktick.exeに出力                               |
-| node scripts/package.mts target/release/desktick.exe | release/DeskTick/にDeskTick.exeとconfig.jsonを出力                   |
-| cargo fmt --all / cargo fmt --all --check            | 整形/整形済みか確認                                                  |
-| cargo lint                                           | clippy（警告もエラーにする）                                         |
-| cargo test                                           | テスト                                                               |
-| cargo cov                                            | coreのカバレッジ付きのテスト（100%未満で失敗）                       |
+| コマンド                                             | 内容                                                                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| pnpm build:web                                       | Rust版に埋め込む画面とライセンスの一覧をdist/web/に出力（appのビルド・lintの前に必要） |
+| cargo run -p desktick                                | 開発起動（プロジェクト直下のconfig.jsonを使用）                                        |
+| cargo build --release -p desktick                    | exeをtarget/release/desktick.exeに出力                                                 |
+| node scripts/package.mts target/release/desktick.exe | release/DeskTick/にDeskTick.exeとconfig.jsonを出力                                     |
+| cargo fmt --all / cargo fmt --all --check            | 整形/整形済みか確認                                                                    |
+| cargo lint                                           | clippy（警告もエラーにする）                                                           |
+| cargo test                                           | テスト                                                                                 |
+| cargo cov                                            | coreのカバレッジ付きのテスト（100%未満で失敗）                                         |
 
 pnpm startに`-- --settings`を付けると、起動時に設定画面が開きます。  
 `--settings=alerts`のようにタブも指定できます。
@@ -119,11 +121,12 @@ crates/core/              Rust版のGUIに依存しない処理（移行中。sr
   src/cli.rs              起動オプション（--settings）の解析
   src/toast.rs            トースト通知の XML 生成
 crates/app/               Rust版の本体（Tauri。ウィンドウ・トレイ・トースト・各スレッドの配線）
+  about.toml / about.hbs  exeに含まれるクレートのライセンスの一覧（cargo-aboutの設定とテンプレート）
 src/tauri/bridge.ts       Rust版の画面側で window.api をTauriのコマンドとイベントにつなぐ
 static/                   HTML とアイコン
 test/                     Vitest のテスト（main / renderer / shared）
 scripts/build.mts         esbuild によるバンドル
-scripts/build-web.mts     Rust版に埋め込む画面のバンドル
+scripts/build-web.mts     Rust版に埋め込む画面のバンドルと、ライセンスの一覧の生成
 scripts/package.mts       配布用ディレクトリの作成
 scripts/keygen.mts        更新の署名に使う鍵ペアの作成
 scripts/sign-release.mts  更新用マニフェストの作成と署名（CIで実行）

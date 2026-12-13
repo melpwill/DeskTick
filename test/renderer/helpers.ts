@@ -115,9 +115,10 @@ export const mockApi = (): MockApi => {
     getAppInfo: vi.fn(async () => ({
       productName: "DeskTick",
       version: "1.2.3",
-      electron: "44.0.0",
-      chrome: "140.0",
-      node: "24.0.0",
+      runtimes: [
+        { name: "WebView2", version: "140.0" },
+        { name: "Tauri", version: "2.11.0" },
+      ],
       settingsPath: "C:/config.json",
       exePath: "C:/DeskTick.exe",
     })),

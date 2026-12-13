@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { buildAppInfo, buildAutoStartInfo } from "@/main/appInfo";
 
 describe("buildAppInfo", () => {
-  it("ランタイムのバージョンを平坦にまとめる", () => {
+  it("ランタイムのバージョンを表示する順に並べる", () => {
     expect(
       buildAppInfo({
         productName: "DeskTick",
@@ -14,9 +14,11 @@ describe("buildAppInfo", () => {
     ).toEqual({
       productName: "DeskTick",
       version: "1.0.0",
-      electron: "44.0.0",
-      chrome: "140.0",
-      node: "22.1.0",
+      runtimes: [
+        { name: "Electron", version: "44.0.0" },
+        { name: "Chromium", version: "140.0" },
+        { name: "Node.js", version: "22.1.0" },
+      ],
       settingsPath: "C:\\apps\\config.json",
       exePath: "C:\\apps\\DeskTick.exe",
     });

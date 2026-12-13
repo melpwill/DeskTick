@@ -716,26 +716,17 @@
         </ul>
         <h3>バージョン情報</h3>
         <table>
-          <tr>
-            <th>Electron</th>
-            <td id="aboutElectron"></td>
-          </tr>
-          <tr>
-            <th>Chromium</th>
-            <td id="aboutChrome"></td>
-          </tr>
-          <tr>
-            <th>Node.js</th>
-            <td id="aboutNode"></td>
-          </tr>
-          <tr>
-            <th>実行ファイル</th>
-            <td class="path" id="aboutExe"></td>
-          </tr>
-          <tr>
-            <th>設定ファイル</th>
-            <td class="path" id="aboutSettings"></td>
-          </tr>
+          <tbody id="aboutRuntimes"></tbody>
+          <tbody>
+            <tr>
+              <th>実行ファイル</th>
+              <td class="path" id="aboutExe"></td>
+            </tr>
+            <tr>
+              <th>設定ファイル</th>
+              <td class="path" id="aboutSettings"></td>
+            </tr>
+          </tbody>
         </table>
         <button class="btn" id="openFolder">設定ファイルの場所を開く</button>
 
@@ -845,23 +836,19 @@ SOFTWARE.</pre>
         <h3>使用しているライブラリのライセンス</h3>
         <table id="licenses">
           <tr>
-            <th>Electron</th>
-            <td>MIT License<br />Copyright (c) Electron contributors, Copyright (c) 2013-2020 GitHub Inc.</td>
-          </tr>
-          <tr>
             <th>lodash-es</th>
             <td>MIT License<br />Copyright OpenJS Foundation and other contributors</td>
           </tr>
           <tr>
-            <th>Chromium / Node.js</th>
+            <th>そのほかのライブラリ</th>
             <td>
-              Electronに同梱。ライセンスはコンポーネントごとに異なります。<br />
-              <button class="btn small" id="openLicenses">Chromium / Node.jsのライセンス一覧を開く</button>
+              ライセンスはライブラリごとに異なります。<br />
+              <button class="btn small" id="openLicenses">ライセンスの一覧を開く</button>
             </td>
           </tr>
         </table>
         <p class="note">
-          Electronとlodash-esのMIT Licenseの条文は、DeskTickのライセンス全文と同じです（著作権者のみ異なります）。
+          lodash-esのMIT Licenseの条文は、DeskTickのライセンス全文と同じです（著作権者のみ異なります）。
         </p>
       </section>
     </main>
