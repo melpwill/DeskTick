@@ -9,7 +9,7 @@ use url::Url;
 
 #[cfg(test)]
 use super::ignore_progress;
-use super::{HttpClient, HttpError, HttpRequest, USER_AGENT, UrlPolicy, check_redirect};
+use super::{HttpClient, HttpError, HttpRequest, USER_AGENT, UrlPolicy, check_redirect, is_permitted};
 
 const READ_CHUNK_BYTES: usize = 64 * 1024;
 
@@ -47,8 +47,7 @@ impl<P: UrlPolicy> HttpClient for BlockingHttpClient<P> {
     fn get(&self, req: &HttpRequest<'_>, on_progress: &mut dyn FnMut(u64)) -> Result<Vec<u8>, HttpError> {
         let url = Url::parse(req.url)
             .ok()
-            .filter(|u| u.scheme() == "https")
-            .filter(|u| self.policy.allows(u))
+            .filter(|u| is_permitted(self.policy.as_ref(), u))
             .ok_or_else(|| HttpError::NotAllowed(req.url.to_owned()))?;
         let res = self
             .client
@@ -126,12 +125,16 @@ mod tests {
     use std::thread;
     use std::time::Duration;
 
-    /// 127.0.0.1だけを許可する
+    /// 127.0.0.1だけを、HTTPでも許可する
     struct Local;
 
     impl UrlPolicy for Local {
         fn allows(&self, url: &Url) -> bool {
             url.host_str() == Some("127.0.0.1")
+        }
+
+        fn allows_plain_http(&self) -> bool {
+            true
         }
     }
 
@@ -143,7 +146,7 @@ mod tests {
     /// パスごとに決まった応答を返すHTTPサーバーを立て、ベースURLを返す
     fn serve(reply: fn(&str, &str) -> Reply) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let base = format!("http://{}", listener.local_addr().unwrap());
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
         let base_for_thread = base.clone();
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
@@ -250,7 +253,7 @@ mod tests {
     #[test]
     fn 許可していないurlには接続しない() {
         let client = BlockingHttpClient::new(Local).unwrap();
-        for url in ["http://example.com/", "not a url"] {
+        for url in ["http://localhost/", "not a url"] {
             let req = HttpRequest {
                 url,
                 max_bytes: 1,
@@ -289,8 +292,8 @@ mod tests {
         let base = serve(routes);
         assert!(matches!(get(&base, "/truncated", 1000), Err(HttpError::Transport(_))));
         // Windowsは閉じたポートへの接続を拒否するまで約2秒かかるので、タイムアウトを長くする
-        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-        let url = format!("http://{closed}/ok");
+        let closed = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let url = format!("http://127.0.0.1:{closed}/ok");
         let req = HttpRequest {
             url: &url,
             max_bytes: 100,
