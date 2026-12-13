@@ -45,7 +45,7 @@ const call = <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => tau
  * @description - Rustのコマンドを呼び、結果を待たない
  * @param {string} cmd - コマンド名
  * @param {Record<string, unknown>} args - 引数
- * @return {void} - なし
+ * @return {void}
  */
 const send = (cmd: string, args?: Record<string, unknown>): void => {
   void call(cmd, args);
@@ -55,7 +55,7 @@ const send = (cmd: string, args?: Record<string, unknown>): void => {
  * @description - Rustからのイベントを購読する
  * @param {string} event - イベント名
  * @param {(v: T) => void} cb - 受信時に呼ぶ関数
- * @return {void} - なし
+ * @return {void}
  */
 const listen = <T>(event: string, cb: (v: T) => void): void => {
   void tauri.event.listen<T>(event, (e: TauriEvent<T>) => cb(e.payload));
@@ -93,23 +93,44 @@ const api: Api = {
 
 window.api = api;
 
+window.addEventListener("contextmenu", (e: MouseEvent) => e.preventDefault());
+
+/**
+ * @description - 左ボタンのドラッグでウィンドウを動かす
+ * @param {HTMLElement} el - ドラッグを受け付ける要素
+ * @return {void}
+ */
+const dragWindowBy = (el: HTMLElement): void => {
+  el.addEventListener("mousedown", (e: MouseEvent) => {
+    const onButton: boolean = e.target instanceof Element && e.target.closest("button") !== null;
+    if (e.button === 0 && e.detail === 1 && !onButton) send("plugin:window|start_dragging");
+  });
+};
+
 /**
  * @description - Electron版でメインプロセスが受け持っていた、時計ウィンドウの操作を画面側で受け持つ
- * @return {void} - なし
+ * @return {void}
  */
 const setUpClockWindow = (): void => {
   const box: HTMLElement | null = document.getElementById("box");
   if (!box || !location.pathname.endsWith("/index.html")) return;
-  box.addEventListener("mousedown", (e: MouseEvent) => {
-    if (e.button === 0 && e.detail === 1) send("plugin:window|start_dragging");
-  });
-  window.addEventListener("contextmenu", (e: MouseEvent) => {
-    e.preventDefault();
-    send("clock_menu");
-  });
+  dragWindowBy(box);
+  window.addEventListener("contextmenu", () => send("clock_menu"));
   window.addEventListener("keydown", (e: KeyboardEvent) => {
     if (e.key === "Escape") send("app_quit");
   });
 };
 
+/**
+ * @description - ダイアログ通知のドラッグと、OKで閉じる操作を受け持つ
+ * @return {void}
+ */
+const setUpAlertDialog = (): void => {
+  const card: HTMLElement | null = document.getElementById("card");
+  if (!card || !location.pathname.endsWith("/alert.html")) return;
+  dragWindowBy(card);
+  window.close = (): void => send("alert_dialog_close");
+};
+
 setUpClockWindow();
+setUpAlertDialog();

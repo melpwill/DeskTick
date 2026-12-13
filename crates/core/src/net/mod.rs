@@ -12,6 +12,16 @@ pub const USER_AGENT: &str = "DeskTick-Updater";
 /// 接続してよいURLの決まり
 pub trait UrlPolicy: Send + Sync {
     fn allows(&self, url: &Url) -> bool;
+
+    fn allows_plain_http(&self) -> bool {
+        false
+    }
+}
+
+/// HTTPSで、決まりが許可したURLか
+#[must_use]
+pub fn is_permitted(policy: &dyn UrlPolicy, url: &Url) -> bool {
+    (url.scheme() == "https" || policy.allows_plain_http()) && policy.allows(url)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,7 +83,7 @@ pub const fn ignore_progress(_received: u64) {}
 pub fn check_redirect(policy: &dyn UrlPolicy, count: usize, url: &Url) -> Result<(), HttpError> {
     if count > MAX_REDIRECTS {
         Err(HttpError::TooManyRedirects)
-    } else if policy.allows(url) {
+    } else if is_permitted(policy, url) {
         Ok(())
     } else {
         Err(HttpError::RedirectNotAllowed(url.to_string()))
@@ -105,6 +115,16 @@ mod tests {
         assert_eq!(
             check_redirect(&OnlyExample, 1, &ng),
             Err(HttpError::RedirectNotAllowed(ng.to_string()))
+        );
+    }
+
+    #[test]
+    fn 許可した先でもhttpsでなければたどらない() {
+        let plain = Url::parse("http://example.com/a").unwrap();
+        assert!(!is_permitted(&OnlyExample, &plain));
+        assert_eq!(
+            check_redirect(&OnlyExample, 1, &plain),
+            Err(HttpError::RedirectNotAllowed(plain.to_string()))
         );
     }
 
