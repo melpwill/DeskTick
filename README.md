@@ -192,10 +192,10 @@ exeを移動した場合は、一度オフにしてからオンにし直して�
 
 配布するexeには、次のライブラリが含まれます。
 
-| ライブラリ                                       | ライセンス                               |
-| ------------------------------------------------ | ---------------------------------------- |
-| [Electron](https://github.com/electron/electron) | MIT License                              |
-| Chromium / Node.js（Electronに同梱）             | 各ライセンス（情報タブのボタンから表示） |
-| [lodash-es](https://github.com/lodash/lodash)    | MIT License                              |
+| ライブラリ                                                               | ライセンス                                                                          |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| [Tauri](https://github.com/tauri-apps/tauri)をはじめとするRustのクレート | MIT License・Apache License 2.0など（情報タブの「ライセンスの一覧を開く」から表示） |
+| [lodash-es](https://github.com/lodash/lodash)                            | MIT License                                                                         |
 
-開発時にだけ使うライブラリ（electron-builder・esbuild・ESLint・Vitestなど）は、exeに含まれません。
+画面の表示に使うWebView2はWindowsの一部で、exeには含まれません。  
+開発時にだけ使うライブラリ（esbuild・ESLint・Vitest・cargo-aboutなど）も、exeに含まれません。
