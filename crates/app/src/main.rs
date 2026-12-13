@@ -7,6 +7,7 @@ mod commands;
 mod config;
 mod dialogs;
 mod fonts;
+mod message;
 mod ntp;
 mod page;
 mod paths;
@@ -43,7 +44,7 @@ fn setup(app: &AppHandle, ntp_wake: Receiver<()>, update_commands: Receiver<Upda
         let mut store = lock(&shared.store);
         // なければ作り、古い版なら書き直す
         if let Err(e) = store.save() {
-            report("設定を保存できませんでした", e);
+            message::save_failed(e);
         }
         (store.value().clone(), store.is_read_only())
     };
@@ -124,6 +125,6 @@ fn main() {
                 update::on_exit(app);
             }
         }),
-        Err(e) => report("起動できませんでした", e),
+        Err(e) => message::error("起動できませんでした", e),
     }
 }
