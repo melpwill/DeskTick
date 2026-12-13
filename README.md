@@ -17,8 +17,8 @@ DeskTick.exeとconfig.jsonを同じディレクトリに置いて、DeskTick.exe
 インストーラーはありません。
 
 - config.jsonがない場合は、初回起動時に初期値で作成されます。
-- 単体exe（portable形式）のため、起動のたびに一時ディレクトリへ展開します。  
-  時計が表示されるまで10秒ほどかかります。
+- 画面の表示にMicrosoft Edge WebView2ランタイムを使います。Windows 11と、更新を当てたWindows 10には入っています。  
+  入っていない場合は、[Microsoftのページ](https://developer.microsoft.com/microsoft-edge/webview2/)から入れてください。
 - Program Filesなど書き込み権限のない場所に置くと、設定を保存できません。
 
 ### 操作
@@ -151,13 +151,11 @@ GitHubのリリースを確認して、新しいバージョンに更新でき�
 exeの差し替えは次のように行います。
 
 1. 新しいexeをDeskTick.exe.newとして書き込み、読み直して内容を確かめてから、バージョンとSHA-256をDeskTick.exe.new.jsonに記録する
-2. DeskTickを終了するときに、差し替え用のPowerShellをWMIで起動する（実行中のDeskTick.exeは名前を変えられないため。DeskTickと一緒に終了させられないよう、DeskTickとは別に起動する）
-3. PowerShellは、DeskTickが終わるのを待ってから（最大2分）、DeskTick.exeをDeskTick.exe.oldに名前を変え、DeskTick.exe.newをDeskTick.exeにする（失敗したら元に戻す）。「再起動して更新」のときは、続けて新しいバージョンを起動する
-4. Windowsのシャットダウン・再起動・サインアウトで終了したときは、2が行われない（Electronがbefore-quitを出さない）。次に起動したときに、DeskTick.exe.new.jsonのバージョンが今より新しく、DeskTick.exe.newの内容が記録と一致すれば、3と同じように差し替えて新しいバージョンを起動し直す（時計が一瞬消える）。失敗して起動し直しを繰り返さないよう、試すのは1回だけ
-5. 新しいバージョンが起動して1分たったら、DeskTick.exe.oldなどの残りを削除する
+2. DeskTickを終了するときに、DeskTick.exeをDeskTick.exe.oldに名前を変え、DeskTick.exe.newをDeskTick.exeにする（失敗したら元に戻す）。「再起動して更新」のときは、続けて新しいバージョンを起動する
+3. Windowsのシャットダウンなどで2が行われなかったときは、次に起動したときに差し替えて、新しいバージョンを起動し直す（時計が一瞬消える）。差し替えるのは、DeskTick.exe.new.jsonのバージョンが今より新しく、DeskTick.exe.newの内容が記録と一致するときだけ。失敗して起動し直しを繰り返さないよう、試すのは1回だけ
+4. 新しいバージョンが起動して1分たったら、DeskTick.exe.oldなどの残りを削除する
 
-新しいバージョンが起動しない場合は、DeskTickを終了してからDeskTick.exe.oldをDeskTick.exeに戻してください。  
-PowerShellを起動できない環境では、終了しても差し替わりません。リリースページから手動で更新してください。
+新しいバージョンが起動しない場合は、DeskTickを終了してからDeskTick.exe.oldをDeskTick.exeに戻してください。
 
 exeのあるフォルダーに書き込めない場合（Program Filesなど）は、差し替えずに知らせるだけにします。  
 「リリースページを開く」から手動でダウンロードしてください。  
@@ -170,14 +168,14 @@ exeのあるフォルダーに書き込めない場合（Program Filesなど）�
 
 exeとconfig.json以外に、次のものが作られます。
 
-| 場所                                                       | 用途                                                        |
-| ---------------------------------------------------------- | ----------------------------------------------------------- |
-| %APPDATA%\DeskTick\                                        | Electronのキャッシュ、通知用アイコン                        |
-| スタートメニューのDeskTick.lnk                             | Windowsでトースト通知を出すために必要（最初の通知時に作成） |
-| HKCU\Software\Classes\AppUserModelId\jp.melpwill.desktick  | 通知に表示するアプリ名とアイコン                            |
-| HKCU\...\CurrentVersion\Run                                | 「Windows起動時に開始」をオンにした場合のみ                 |
-| exeと同じディレクトリのDeskTick.exe.new / .new.json / .old | 更新中の一時ファイル（更新が終わると削除）                  |
-| exeと同じディレクトリのconfig.json.bak                     | config.jsonの形を変換したときの、変換前の内容               |
+| 場所                                                       | 用途                                          |
+| ---------------------------------------------------------- | --------------------------------------------- |
+| %APPDATA%\DeskTick\                                        | 通知用アイコン                                |
+| %LOCALAPPDATA%\jp.melpwill.desktick\                       | WebView2のキャッシュ                          |
+| HKCU\Software\Classes\AppUserModelId\jp.melpwill.desktick  | 通知に表示するアプリ名とアイコン              |
+| HKCU\...\CurrentVersion\Run                                | 「Windows起動時に開始」をオンにした場合のみ   |
+| exeと同じディレクトリのDeskTick.exe.new / .new.json / .old | 更新中の一時ファイル（更新が終わると削除）    |
+| exeと同じディレクトリのconfig.json.bak                     | config.jsonの形を変換したときの、変換前の内容 |
 
 自動スタートアップには、その時点のexeの場所が登録されます。  
 exeを移動した場合は、一度オフにしてからオンにし直してください。
