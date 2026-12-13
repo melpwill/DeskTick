@@ -72,10 +72,11 @@ pub(crate) fn alert_dialog_size(window: WebviewWindow, width: f64, height: f64) 
     dialogs::fit_content(&window, width, height);
 }
 
+/// 画面のwindow.close()をWebView2に任せると、ウィンドウが残って真っ白になるため、Rustで閉じる
 #[tauri::command]
-pub(crate) fn alert_dialog_close(window: WebviewWindow) {
+pub(crate) fn window_close(window: WebviewWindow) {
     if let Err(e) = window.close() {
-        report("ダイアログ通知を閉じられませんでした", e);
+        report("ウィンドウを閉じられませんでした", e);
     }
 }
 

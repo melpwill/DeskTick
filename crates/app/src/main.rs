@@ -95,7 +95,7 @@ fn main() {
             commands::clock_reset_position,
             commands::clock_menu,
             commands::alert_dialog_size,
-            commands::alert_dialog_close,
+            commands::window_close,
             commands::alert_test,
             commands::ntp_status,
             commands::ntp_sync,

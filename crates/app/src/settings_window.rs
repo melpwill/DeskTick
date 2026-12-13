@@ -1,10 +1,17 @@
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::page::query_script;
+use crate::screen;
 use crate::state::report;
 use crate::{PRODUCT_NAME, WEBVIEW_ARGS};
 
 const LABEL: &str = "settings";
+
+fn show_centered(window: WebviewWindow) -> tauri::Result<WebviewWindow> {
+    screen::center_in_work_area(&window)?;
+    window.show()?;
+    Ok(window)
+}
 
 fn create(app: &AppHandle, tab: &str) -> tauri::Result<WebviewWindow> {
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("static/settings.html".into()))
@@ -13,7 +20,9 @@ fn create(app: &AppHandle, tab: &str) -> tauri::Result<WebviewWindow> {
         .min_inner_size(720.0, 480.0)
         .initialization_script(query_script([("tab", tab)]))
         .additional_browser_args(WEBVIEW_ARGS)
+        .visible(false)
         .build()
+        .and_then(show_centered)
 }
 
 fn bring_to_front(app: &AppHandle, window: &WebviewWindow, tab: &str) -> tauri::Result<()> {
@@ -41,7 +50,9 @@ fn create_licenses(app: &AppHandle) -> tauri::Result<WebviewWindow> {
         .title(format!("{PRODUCT_NAME} ライセンスの一覧"))
         .inner_size(760.0, 640.0)
         .additional_browser_args(WEBVIEW_ARGS)
+        .visible(false)
         .build()
+        .and_then(show_centered)
 }
 
 pub(crate) fn open_licenses(app: &AppHandle) {
