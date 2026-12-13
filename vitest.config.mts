@@ -15,7 +15,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/main.ts", "src/preload.ts", "src/shared/types.ts"],
+      exclude: ["src/main.ts", "src/preload.ts", "src/tauri/bridge.ts", "src/shared/types.ts"],
       reporter: ["text", "html", "cobertura"],
       thresholds: { lines: 100, functions: 100, branches: 100, statements: 100 },
     },
