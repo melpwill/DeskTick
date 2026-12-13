@@ -47,6 +47,7 @@ impl<P: UrlPolicy> HttpClient for BlockingHttpClient<P> {
     fn get(&self, req: &HttpRequest<'_>, on_progress: &mut dyn FnMut(u64)) -> Result<Vec<u8>, HttpError> {
         let url = Url::parse(req.url)
             .ok()
+            .filter(|u| u.scheme() == "https")
             .filter(|u| self.policy.allows(u))
             .ok_or_else(|| HttpError::NotAllowed(req.url.to_owned()))?;
         let res = self
