@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use desktick_core::alerts::{AlertPause, PAUSE_CHOICES};
+use desktick_core::cli::DEFAULT_SETTINGS_TAB;
 use desktick_core::update::{UpdateState, UpdateStatus};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -10,26 +11,25 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, Tray
 use tauri::{AppHandle, Manager, Wry};
 
 use crate::state::{Shared, lock, report};
-use crate::{PRODUCT_NAME, clock, settings, update};
+use crate::{PRODUCT_NAME, clock, settings, settings_window, update};
 
 const TRAY_ID: &str = "main";
 const PAUSE_PREFIX: &str = "pause:";
 
 /// メニューの項目
 mod id {
+    pub(super) const SETTINGS: &str = "settings";
     pub(super) const TOGGLE: &str = "toggle";
     pub(super) const RESET_POSITION: &str = "reset_position";
     pub(super) const ALWAYS_ON_TOP: &str = "always_on_top";
     pub(super) const RESUME: &str = "resume";
     pub(super) const UPDATE: &str = "update";
+    pub(super) const ABOUT: &str = "about";
     pub(super) const QUIT: &str = "quit";
 }
 
 /// 更新の項目の文言と、押せるか
-fn update_item(status: Option<&UpdateStatus>) -> (String, bool) {
-    let Some(s) = status else {
-        return ("更新を確認...".to_owned(), false);
-    };
+fn update_item(s: &UpdateStatus) -> (String, bool) {
     let latest = s.latest_version.as_deref().unwrap_or_default();
     match s.state {
         UpdateState::Checking => ("更新を確認中...".to_owned(), false),
@@ -54,8 +54,9 @@ pub(crate) fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let pause_text = lock(&shared.pause)
         .settle(Timestamp::now())
         .until_text(&TimeZone::system());
-    let (update_label, update_enabled) = update_item(lock(&shared.update).as_ref());
+    let (update_label, update_enabled) = update_item(&lock(&shared.update));
 
+    let open_settings = MenuItem::with_id(app, id::SETTINGS, "設定...", true, None::<&str>)?;
     let toggle = MenuItem::with_id(
         app,
         id::TOGGLE,
@@ -83,11 +84,13 @@ pub(crate) fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         Box::new(Submenu::with_items(app, "通知を一時停止", true, &refs)?)
     };
     let update = MenuItem::with_id(app, id::UPDATE, update_label, update_enabled, None::<&str>)?;
+    let about = MenuItem::with_id(app, id::ABOUT, "バージョン情報 / ヘルプ", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, id::QUIT, "終了", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
     Menu::with_items(
         app,
         &[
+            &open_settings,
             &toggle,
             &reset,
             &top,
@@ -95,6 +98,7 @@ pub(crate) fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             pause.as_ref(),
             &sep()?,
             &update,
+            &about,
             &sep()?,
             &quit,
         ],
@@ -149,19 +153,16 @@ pub(crate) fn refresh(app: &AppHandle) {
 pub(crate) fn on_menu(app: &AppHandle, item: &str) {
     let shared = app.state::<Arc<Shared>>();
     match item {
+        id::SETTINGS => settings_window::open(app, DEFAULT_SETTINGS_TAB),
         id::TOGGLE => clock::toggle(app),
-        id::RESET_POSITION => {
-            let settings = lock(&shared.store).value().clone();
-            if let Some(Err(e)) = clock::window(app).map(|w| clock::move_to_default(&w, &settings)) {
-                report("時計を動かせませんでした", e);
-            }
-        }
+        id::RESET_POSITION => clock::reset_position(app),
         id::ALWAYS_ON_TOP => {
             let on_top = lock(&shared.store).value().always_on_top;
             settings::update(app, &json!({ "alwaysOnTop": !on_top }));
         }
         id::RESUME => *lock(&shared.pause) = AlertPause::Active,
         id::UPDATE => update::on_menu(app),
+        id::ABOUT => settings_window::open(app, "about"),
         id::QUIT => app.exit(0),
         other => {
             let choice = other

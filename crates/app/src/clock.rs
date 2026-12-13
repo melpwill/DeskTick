@@ -2,9 +2,10 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use desktick_core::config::ClockSettings;
-use desktick_core::placement::{Point, Rect, Size, anchored_bounds, content_size, default_position, pick_display};
-use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use desktick_core::placement::{Point, Rect, Size, anchored_bounds, content_size, default_position};
+use tauri::{AppHandle, LogicalPosition, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
+use crate::screen::{bounds, set_bounds, work_area};
 use crate::state::{Shared, lock, report};
 use crate::{PRODUCT_NAME, WEBVIEW_ARGS};
 
@@ -35,49 +36,23 @@ pub(crate) fn window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(LABEL)
 }
 
-fn work_area(window: &WebviewWindow, settings: &ClockSettings) -> Option<Rect> {
-    let monitors = window.available_monitors().ok()?;
-    let primary = window.primary_monitor().ok()??;
-    let monitor = pick_display(&monitors, settings.position.display, &primary);
-    let scale = monitor.scale_factor();
-    let area = monitor.work_area();
-    let origin = area.position.to_logical::<i32>(scale);
-    let size = area.size.to_logical::<i32>(scale);
-    Some(Rect {
-        x: origin.x,
-        y: origin.y,
-        width: size.width,
-        height: size.height,
-    })
-}
-
-fn bounds(window: &WebviewWindow) -> tauri::Result<Rect> {
-    let scale = window.scale_factor()?;
-    let origin = window.outer_position()?.to_logical::<i32>(scale);
-    let size = window.outer_size()?.to_logical::<i32>(scale);
-    Ok(Rect {
-        x: origin.x,
-        y: origin.y,
-        width: size.width,
-        height: size.height,
-    })
-}
-
-fn set_bounds(window: &WebviewWindow, r: Rect) -> tauri::Result<()> {
-    window.set_size(LogicalSize::new(r.width, r.height))?;
-    window.set_position(LogicalPosition::new(r.x, r.y))
-}
-
-fn default_bounds(window: &WebviewWindow, settings: &ClockSettings, size: Size) -> Option<Rect> {
-    work_area(window, settings).map(|area| Rect::new(default_position(area, &settings.position, size), size))
+fn default_bounds(app: &AppHandle, settings: &ClockSettings, size: Size) -> Option<Rect> {
+    work_area(app, settings).map(|area| Rect::new(default_position(area, &settings.position, size), size))
 }
 
 /// 時計を設定の角に戻す
 pub(crate) fn move_to_default(window: &WebviewWindow, settings: &ClockSettings) -> tauri::Result<()> {
     let size = bounds(window)?.size();
-    match default_bounds(window, settings, size) {
+    match default_bounds(window.app_handle(), settings, size) {
         Some(Rect { x, y, .. }) => window.set_position(LogicalPosition::new(x, y)),
         None => Ok(()),
+    }
+}
+
+pub(crate) fn reset_position(app: &AppHandle) {
+    let settings = lock(&app.state::<Arc<Shared>>().store).value().clone();
+    if let Some(Err(e)) = window(app).map(|w| move_to_default(&w, &settings)) {
+        report("時計を動かせませんでした", e);
     }
 }
 
@@ -91,7 +66,8 @@ pub(crate) fn fit_content(window: &WebviewWindow, shared: &Arc<Shared>, width: f
             None => Ok(()),
         };
     }
-    let first = default_bounds(window, &settings, size).unwrap_or_else(|| Rect::new(Point { x: 0, y: 0 }, size));
+    let first =
+        default_bounds(window.app_handle(), &settings, size).unwrap_or_else(|| Rect::new(Point { x: 0, y: 0 }, size));
     set_bounds(window, first)?;
     window.show()
 }

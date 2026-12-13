@@ -3,7 +3,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
-use desktick_core::ntp::{NtpClient, UdpNtpClient};
+use desktick_core::ntp::{NtpClient, NtpStatus, SyncTicket, UdpNtpClient};
 use jiff::Timestamp;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -19,11 +19,31 @@ fn emit_status(app: &AppHandle, shared: &Shared) {
     }
 }
 
+fn run(app: &AppHandle, shared: &Shared, ticket: &SyncTicket) {
+    emit_status(app, shared);
+    let result = UdpNtpClient::default().query(ticket.server());
+    lock(&shared.ntp).finish(ticket, result, Timestamp::now());
+    emit_status(app, shared);
+}
+
+/// NTPのスレッドに、すぐ同期するよう知らせる
+pub(crate) fn wake(shared: &Shared) {
+    let _ = shared.ntp_tx.send(());
+}
+
+/// 呼んだスレッドで同期し、終わった後の状態を返す
+pub(crate) fn sync_now(app: &AppHandle, shared: &Shared) -> NtpStatus {
+    let ticket = lock(&shared.ntp).begin();
+    if let Some(ticket) = ticket {
+        run(app, shared, &ticket);
+    }
+    lock(&shared.ntp).status().clone()
+}
+
 /// NTPのスレッドを動かす。`wake`に送られるか、予定の時刻になったら同期する
 pub(crate) fn spawn(app: AppHandle, wake: Receiver<()>) {
     thread::spawn(move || {
         let shared = Arc::clone(&app.state::<Arc<Shared>>());
-        let client = UdpNtpClient::default();
         loop {
             let next = lock(&shared.ntp).next_sync_at();
             let wait = next.map_or(IDLE_WAIT, |t| {
@@ -39,11 +59,9 @@ pub(crate) fn spawn(app: AppHandle, wake: Receiver<()>) {
                 let due = ntp.next_sync_at().is_some_and(|t| Timestamp::now() >= t);
                 (forced || due).then(|| ntp.begin()).flatten()
             };
-            let Some(ticket) = ticket else { continue };
-            emit_status(&app, &shared);
-            let result = client.query(ticket.server());
-            lock(&shared.ntp).finish(&ticket, result, Timestamp::now());
-            emit_status(&app, &shared);
+            if let Some(ticket) = ticket {
+                run(&app, &shared, &ticket);
+            }
         }
     });
 }

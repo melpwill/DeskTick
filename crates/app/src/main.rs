@@ -1,12 +1,18 @@
-// 配布版ではコンソールを開かない
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod alerts;
+mod autostart;
 mod clock;
 mod commands;
+mod config;
+mod dialogs;
+mod fonts;
 mod ntp;
+mod page;
 mod paths;
+mod screen;
 mod settings;
+mod settings_window;
 mod state;
 mod toast;
 mod tray;
@@ -15,6 +21,7 @@ mod update;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
+use desktick_core::cli::settings_tab;
 use jiff::Timestamp;
 use tauri::{AppHandle, Manager, RunEvent};
 
@@ -43,18 +50,26 @@ fn setup(app: &AppHandle, ntp_wake: Receiver<()>, update_commands: Receiver<Upda
     clock::create(app, &settings)?;
     tray::create(app)?;
     if lock(&shared.ntp).configure(&settings.ntp, Timestamp::now()) {
-        let _ = shared.ntp_tx.send(());
+        ntp::wake(&shared);
     }
     ntp::spawn(app.clone(), ntp_wake);
     alerts::spawn(app.clone());
     update::spawn(app.clone(), update_commands);
+    config::spawn(app.clone());
     if read_only {
         toast::show(
             &format!("{PRODUCT_NAME}の設定を保存できません"),
             "config.jsonが新しいバージョンのDeskTickで作られているため、上書きしないようにしています。",
         );
     }
+    open_settings_from_args(app, std::env::args());
     Ok(())
+}
+
+fn open_settings_from_args(app: &AppHandle, args: impl IntoIterator<Item = String>) {
+    if let Some(tab) = settings_tab(args) {
+        settings_window::open(app, &tab);
+    }
 }
 
 fn main() {
@@ -66,13 +81,37 @@ fn main() {
     let (update_tx, update_rx) = mpsc::channel();
     let shared = Arc::new(Shared::new(paths, ntp_tx, update_tx));
     let built = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| clock::show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            clock::show(app);
+            open_settings_from_args(app, args);
+        }))
+        .plugin(tauri_plugin_opener::init())
         .manage(shared)
         .invoke_handler(tauri::generate_handler![
             commands::settings_get,
-            commands::ntp_status,
+            commands::settings_update,
+            commands::settings_reset,
             commands::clock_size,
+            commands::clock_reset_position,
             commands::clock_menu,
+            commands::alert_dialog_size,
+            commands::alert_dialog_close,
+            commands::alert_test,
+            commands::ntp_status,
+            commands::ntp_sync,
+            commands::fonts_list,
+            commands::displays_list,
+            commands::autostart_get,
+            commands::autostart_set,
+            commands::app_info,
+            commands::open_settings_folder,
+            commands::update_status,
+            commands::update_check,
+            commands::update_install,
+            commands::update_restart,
+            commands::update_open_release,
+            commands::update_skip,
+            commands::release_notes_get,
             commands::app_quit,
         ])
         .on_menu_event(|app, event| tray::on_menu(app, event.id().as_ref()))

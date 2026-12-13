@@ -2,30 +2,54 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Instant;
 
-use desktick_core::net::BlockingHttpClient;
+use desktick_core::net::{BlockingHttpClient, UrlPolicy};
 use desktick_core::update::{
-    FIRST_CHECK_DELAY, FsUpdateFiles, GitHubPolicy, TICK_INTERVAL, UPDATE_PUBLIC_KEYS, UpdateEvents, UpdateState,
-    UpdateStatus, Updater, UpdaterConfig, swap_in, take_staged, trusted_keys,
+    FIRST_CHECK_DELAY, FsUpdateFiles, GitHubPolicy, RELEASES_PAGE, TICK_INTERVAL, UPDATE_PUBLIC_KEYS, UpdateEvents,
+    UpdateState, UpdateStatus, Updater, UpdaterConfig, swap_in, take_staged, trusted_keys,
 };
 use desktick_core::version::Version;
 use jiff::Timestamp;
+use serde_json::json;
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_opener::OpenerExt;
+use url::Url;
 
 use crate::state::{Shared, lock, report};
-use crate::{PRODUCT_NAME, toast, tray};
+use crate::{PRODUCT_NAME, settings, toast, tray};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// 確認・更新の結果の返し先
+#[derive(Debug)]
+pub(crate) enum Reply {
+    Toast,
+    Caller(Sender<UpdateStatus>),
+}
+
+#[derive(Debug)]
 pub(crate) enum UpdateCommand {
-    Check,
-    Install,
+    Check(Reply),
+    Install(Reply),
 }
 
 fn current_version() -> Option<Version> {
     env!("CARGO_PKG_VERSION").parse().ok()
+}
+
+/// 更新のスレッドが最初の状態を知らせるまでの状態
+pub(crate) fn initial_status() -> UpdateStatus {
+    UpdateStatus {
+        state: UpdateState::Idle,
+        current_version: env!("CARGO_PKG_VERSION").to_owned(),
+        latest_version: None,
+        release_url: RELEASES_PAGE.to_owned(),
+        progress: None,
+        error: None,
+        last_checked: None,
+        install_blocked: None,
+    }
 }
 
 fn relaunch(exe: &Path) -> bool {
@@ -51,7 +75,7 @@ struct Events {
 
 impl UpdateEvents for Events {
     fn status_changed(&self, status: &UpdateStatus) {
-        *lock(&self.app.state::<Arc<Shared>>().update) = Some(status.clone());
+        *lock(&self.app.state::<Arc<Shared>>().update) = status.clone();
         if let Err(e) = self.app.emit("update:status", status) {
             report("更新の状態を画面に伝えられませんでした", e);
         }
@@ -87,6 +111,17 @@ fn announce(status: &UpdateStatus) {
     }
 }
 
+impl Reply {
+    fn send(self, status: &UpdateStatus) {
+        match self {
+            Self::Toast => announce(status),
+            Self::Caller(tx) => {
+                let _ = tx.send(status.clone());
+            }
+        }
+    }
+}
+
 pub(crate) fn spawn(app: AppHandle, commands: Receiver<UpdateCommand>) {
     thread::spawn(move || {
         let shared = Arc::clone(&app.state::<Arc<Shared>>());
@@ -106,8 +141,8 @@ pub(crate) fn spawn(app: AppHandle, commands: Receiver<UpdateCommand>) {
         let mut next_tick = Instant::now() + FIRST_CHECK_DELAY;
         loop {
             match commands.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
-                Ok(UpdateCommand::Check) => announce(&updater.check(Timestamp::now())),
-                Ok(UpdateCommand::Install) => announce(&updater.install()),
+                Ok(UpdateCommand::Check(reply)) => reply.send(&updater.check(Timestamp::now())),
+                Ok(UpdateCommand::Install(reply)) => reply.send(&updater.install()),
                 Err(RecvTimeoutError::Timeout) => {
                     let settings = lock(&shared.store).value().update.clone();
                     updater.tick(first, &settings, Timestamp::now());
@@ -120,16 +155,44 @@ pub(crate) fn spawn(app: AppHandle, commands: Receiver<UpdateCommand>) {
     });
 }
 
+/// 更新のスレッドに頼み、結果を待つ
+pub(crate) fn request(shared: &Shared, command: fn(Reply) -> UpdateCommand) -> UpdateStatus {
+    let (tx, rx) = mpsc::channel();
+    shared
+        .update_tx
+        .send(command(Reply::Caller(tx)))
+        .ok()
+        .and_then(|()| rx.recv().ok())
+        .unwrap_or_else(|| lock(&shared.update).clone())
+}
+
 /// メニューの更新の項目を押したとき
 pub(crate) fn on_menu(app: &AppHandle) {
     let shared = app.state::<Arc<Shared>>();
-    let state = lock(&shared.update).as_ref().map(|s| s.state);
+    let state = lock(&shared.update).state;
     let command = match state {
-        Some(UpdateState::Ready) => return restart(app),
-        Some(UpdateState::Available) => UpdateCommand::Install,
-        _ => UpdateCommand::Check,
+        UpdateState::Ready => return restart(app),
+        UpdateState::Available => UpdateCommand::Install(Reply::Toast),
+        _ => UpdateCommand::Check(Reply::Toast),
     };
     let _ = shared.update_tx.send(command);
+}
+
+pub(crate) fn skip(app: &AppHandle) {
+    let latest = lock(&app.state::<Arc<Shared>>().update).latest_version.clone();
+    if let Some(v) = latest {
+        settings::update(app, &json!({ "update": { "skipVersion": v } }));
+    }
+}
+
+pub(crate) fn open_release_page(app: &AppHandle) {
+    let url = lock(&app.state::<Arc<Shared>>().update).release_url.clone();
+    if !Url::parse(&url).is_ok_and(|u| GitHubPolicy.allows(&u)) {
+        return;
+    }
+    if let Err(e) = app.opener().open_url(url, None::<&str>) {
+        report("リリースページを開けませんでした", e);
+    }
 }
 
 /// 終了してexeを差し替え、新しいバージョンで起動し直す
@@ -144,9 +207,7 @@ pub(crate) fn on_exit(app: &AppHandle) {
     if let Err(e) = lock(&shared.store).save() {
         report("設定を保存できませんでした", e);
     }
-    let ready = lock(&shared.update)
-        .as_ref()
-        .is_some_and(|s| s.state == UpdateState::Ready);
+    let ready = lock(&shared.update).state == UpdateState::Ready;
     let Some(exe) = shared.paths.exe.as_deref().filter(|_| ready) else {
         return;
     };

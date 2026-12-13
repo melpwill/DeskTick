@@ -1,26 +1,31 @@
 use std::sync::Arc;
 
-use desktick_core::config::{ClockSettings, SettingsChanges};
+use desktick_core::config::{ClockSettings, ConfigStore, SettingsChanges};
 use jiff::Timestamp;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::{Shared, lock, report};
-use crate::{clock, tray};
+use crate::{clock, ntp, tray};
 
-/// 設定の一部を変えて保存し、ウィンドウ・NTP・画面に反映する
-pub(crate) fn update(app: &AppHandle, patch: &Value) {
+fn change(app: &AppHandle, edit: impl FnOnce(&mut ConfigStore)) -> ClockSettings {
     let shared = app.state::<Arc<Shared>>();
     let (prev, next) = {
         let mut store = lock(&shared.store);
         let prev = store.value().clone();
-        store.update(patch);
-        if let Err(e) = store.save() {
-            report("設定を保存できませんでした", e);
-        }
+        edit(&mut store);
         (prev, store.value().clone())
     };
     apply(app, &prev, &next);
+    next
+}
+
+pub(crate) fn update(app: &AppHandle, patch: &Value) {
+    change(app, |store| store.update(patch));
+}
+
+pub(crate) fn reset(app: &AppHandle) -> ClockSettings {
+    change(app, ConfigStore::reset)
 }
 
 pub(crate) fn apply(app: &AppHandle, prev: &ClockSettings, next: &ClockSettings) {
@@ -39,7 +44,7 @@ pub(crate) fn apply(app: &AppHandle, prev: &ClockSettings, next: &ClockSettings)
         }
     }
     if lock(&shared.ntp).configure(&next.ntp, Timestamp::now()) {
-        let _ = shared.ntp_tx.send(());
+        ntp::wake(&shared);
     }
     if let Err(e) = app.emit("settings:changed", next) {
         report("設定の変更を画面に伝えられませんでした", e);
