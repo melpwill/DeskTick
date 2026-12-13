@@ -51,9 +51,31 @@ jobs:
           path: coverage/
           retention-days: 7
 
+  rust:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+      - run: cargo fmt --all --check
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Tauriは画面のファイルをexeに埋め込むので、clippyの前に作っておく
+      - run: pnpm build:web
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo lint
+      - run: cargo cov
+
   build-windows:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, rust]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -63,15 +85,19 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Verify tag matches package.json version
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify tag matches Cargo.toml version
         shell: bash
         run: |
-          VERSION="v$(node -p "require('./package.json').version")"
+          VERSION="v$(cargo metadata --no-deps --format-version 1 | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).packages.find((p) => p.name === 'desktick').version")"
           if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
+            echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $VERSION"
             exit 1
           fi
-      - run: pnpm dist
+      - run: pnpm build:web
+      # 配布するexeは、キャッシュを使わずにビルドする
+      - run: cargo build --release --locked -p desktick
+      - run: node scripts/package.mts target/release/desktick.exe
       - uses: actions/upload-artifact@v4
         with:
           name: DeskTick-${{ github.ref_name }}
