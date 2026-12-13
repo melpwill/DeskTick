@@ -16,6 +16,7 @@
     "test:coverage": "vitest run --coverage",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test:coverage",
     "build": "pnpm typecheck && node scripts/build.mts",
+    "build:web": "pnpm typecheck && node scripts/build-web.mts",
     "start": "pnpm build && install-electron && electron .",
     "dist": "pnpm build && electron-builder --win portable --publish never && node scripts/package.mts"
   },

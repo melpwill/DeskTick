@@ -29,14 +29,17 @@ pnpm install
 | pnpm typecheck                  | TypeScriptの型チェック                                            |
 | pnpm test / pnpm test:coverage  | Vitest/カバレッジ付き（100%未満で失敗）                           |
 
-Rust版（crates/）のコマンドです。Rust版への移行中で、まだexeには使われていません。
+Rust版（crates/）のコマンドです。Rust版への移行中で、まだ配布はしていません。
 
-| コマンド                                  | 内容                                     |
-| ----------------------------------------- | ---------------------------------------- |
-| cargo fmt --all / cargo fmt --all --check | 整形/整形済みか確認                      |
-| cargo lint                                | clippy（警告もエラーにする）             |
-| cargo test                                | テスト                                   |
-| cargo cov                                 | カバレッジ付きのテスト（100%未満で失敗） |
+| コマンド                                  | 内容                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| pnpm build:web                            | Rust版に埋め込む画面をdist/web/に出力（appのビルド・lintの前に必要） |
+| cargo run -p desktick                     | 開発起動（プロジェクト直下のconfig.jsonを使用）                      |
+| cargo build --release -p desktick         | exeをtarget/release/desktick.exeに出力                               |
+| cargo fmt --all / cargo fmt --all --check | 整形/整形済みか確認                                                  |
+| cargo lint                                | clippy（警告もエラーにする）                                         |
+| cargo test                                | テスト                                                               |
+| cargo cov                                 | coreのカバレッジ付きのテスト（100%未満で失敗）                       |
 
 pnpm startに`-- --settings`を付けると、起動時に設定画面が開きます。  
 `--settings=alerts`のようにタブも指定できます。
@@ -113,9 +116,13 @@ crates/core/              Rust版のGUIに依存しない処理（移行中。sr
   src/placement.rs        ウィンドウの配置計算とディスプレイの表示名
   src/release_notes.rs    リリースノート（Atomフィード）の取得
   src/cli.rs              起動オプション（--settings）の解析
+  src/toast.rs            トースト通知の XML 生成
+crates/app/               Rust版の本体（Tauri。ウィンドウ・トレイ・トースト・各スレッドの配線）
+src/tauri/bridge.ts       Rust版の画面側で window.api をTauriのコマンドとイベントにつなぐ
 static/                   HTML とアイコン
 test/                     Vitest のテスト（main / renderer / shared）
 scripts/build.mts         esbuild によるバンドル
+scripts/build-web.mts     Rust版に埋め込む画面のバンドル
 scripts/package.mts       配布用ディレクトリの作成
 scripts/keygen.mts        更新の署名に使う鍵ペアの作成
 scripts/sign-release.mts  更新用マニフェストの作成と署名（CIで実行）

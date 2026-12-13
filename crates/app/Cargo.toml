@@ -1,0 +1,25 @@
+[package]
+name = "desktick"
+description = "DeskTick - desktop clock with work reminders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+desktick-core = { path = "../core" }
+jiff.workspace = true
+rand.workspace = true
+serde_json.workspace = true
+tauri = { version = "2.11", features = ["tray-icon"] }
+tauri-plugin-single-instance = "2"
+windows = { version = "0.61", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications"] }
+windows-registry = "0.101"
+
+[lints]
+workspace = true
