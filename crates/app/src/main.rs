@@ -105,6 +105,7 @@ fn main() {
             commands::autostart_set,
             commands::app_info,
             commands::open_settings_folder,
+            commands::open_licenses,
             commands::update_status,
             commands::update_check,
             commands::update_install,

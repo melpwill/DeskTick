@@ -18,7 +18,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::autostart::{self, AutoStartInfo};
 use crate::state::{Shared, lock, report};
 use crate::update::{self, UpdateCommand};
-use crate::{PRODUCT_NAME, alerts, clock, dialogs, fonts, ntp, screen, settings, tray};
+use crate::{PRODUCT_NAME, alerts, clock, dialogs, fonts, ntp, screen, settings, settings_window, tray};
 
 /// 通信などで待つ処理を、メインスレッドとTauriの非同期ランタイムの外で動かす
 async fn blocking<T: Send + 'static>(
@@ -125,13 +125,17 @@ pub(crate) fn autostart_set(shared: State<'_, Arc<Shared>>, enabled: bool) -> Au
 }
 
 #[derive(Debug, Clone, Serialize)]
+pub(crate) struct RuntimeVersion {
+    name: &'static str,
+    version: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AppInfo {
     product_name: &'static str,
     version: &'static str,
-    electron: String,
-    chrome: String,
-    node: String,
+    runtimes: Vec<RuntimeVersion>,
     settings_path: String,
     exe_path: String,
 }
@@ -141,9 +145,16 @@ pub(crate) fn app_info(shared: State<'_, Arc<Shared>>) -> AppInfo {
     AppInfo {
         product_name: PRODUCT_NAME,
         version: env!("CARGO_PKG_VERSION"),
-        electron: String::new(),
-        chrome: tauri::webview_version().unwrap_or_default(),
-        node: String::new(),
+        runtimes: vec![
+            RuntimeVersion {
+                name: "WebView2",
+                version: tauri::webview_version().unwrap_or_default(),
+            },
+            RuntimeVersion {
+                name: "Tauri",
+                version: tauri::VERSION.to_owned(),
+            },
+        ],
         settings_path: shared.paths.config.display().to_string(),
         exe_path: shared
             .paths
@@ -166,6 +177,11 @@ pub(crate) fn open_settings_folder(app: AppHandle, shared: State<'_, Arc<Shared>
     if let Err(e) = app.opener().reveal_item_in_dir(path) {
         report("設定のフォルダーを開けませんでした", e);
     }
+}
+
+#[tauri::command]
+pub(crate) async fn open_licenses(app: AppHandle) {
+    settings_window::open_licenses(&app);
 }
 
 #[tauri::command]

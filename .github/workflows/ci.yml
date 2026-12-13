@@ -66,10 +66,12 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Tauriは画面のファイルをexeに埋め込むので、clippyの前に作っておく
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9,cargo-llvm-cov
+      # Tauriは画面のファイルとライセンスの一覧をexeに埋め込むので、clippyの前に作っておく
       - run: pnpm build:web
       - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@cargo-llvm-cov
       - run: cargo lint
       - run: cargo cov
 
@@ -94,6 +96,9 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match Cargo.toml version $VERSION"
             exit 1
           fi
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9
       - run: pnpm build:web
       # 配布するexeは、キャッシュを使わずにビルドする
       - run: cargo build --release --locked -p desktick

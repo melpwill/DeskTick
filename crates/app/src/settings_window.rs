@@ -33,3 +33,26 @@ pub(crate) fn open(app: &AppHandle, tab: &str) {
         report("設定画面を開けませんでした", e);
     }
 }
+
+const LICENSES_LABEL: &str = "licenses";
+
+fn create_licenses(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    WebviewWindowBuilder::new(app, LICENSES_LABEL, WebviewUrl::App("static/licenses.html".into()))
+        .title(format!("{PRODUCT_NAME} ライセンスの一覧"))
+        .inner_size(760.0, 640.0)
+        .additional_browser_args(WEBVIEW_ARGS)
+        .build()
+}
+
+pub(crate) fn open_licenses(app: &AppHandle) {
+    let result = match app.get_webview_window(LICENSES_LABEL) {
+        Some(window) => window
+            .unminimize()
+            .and_then(|()| window.show())
+            .and_then(|()| window.set_focus()),
+        None => create_licenses(app).map(drop),
+    };
+    if let Err(e) = result {
+        report("ライセンスの一覧を開けませんでした", e);
+    }
+}

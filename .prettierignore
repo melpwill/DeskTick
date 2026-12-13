@@ -5,3 +5,4 @@ node_modules/
 target/
 pnpm-lock.yaml
 config.json
+crates/app/about.hbs
