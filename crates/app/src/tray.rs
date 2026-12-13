@@ -38,10 +38,7 @@ fn update_item(s: &UpdateStatus) -> (String, bool) {
             false,
         ),
         UpdateState::Ready => (format!("再起動して v{latest} に更新"), true),
-        UpdateState::Available if s.install_blocked.is_some() => {
-            (format!("v{latest} があります（自動では更新できません）"), false)
-        }
-        UpdateState::Available => (format!("v{latest} に更新"), true),
+        UpdateState::Available => (format!("v{latest} に更新..."), true),
         UpdateState::Idle | UpdateState::Latest | UpdateState::Error => ("更新を確認...".to_owned(), true),
     }
 }
